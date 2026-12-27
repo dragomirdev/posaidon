@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1390" viewBox="0 0 2000 1390">
+<svg xmlns="http://www.w3.org/2000/svg" width="1960" height="1530" viewBox="0 0 1960 1530">
 <defs>
 <marker id="ah" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#14213D"/></marker>
 <marker id="ahp" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#336791"/></marker>
@@ -9,9 +9,21 @@
 <marker id="ahc" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0E7490"/></marker>
 <marker id="ahi" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4338CA"/></marker>
 </defs>
-<rect width="2000" height="1390" fill="#FFFFFF"/>
+<rect width="1960" height="1530" fill="#FFFFFF"/>
 <text x="40" y="58" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="34" font-weight="800" fill="#14213D" text-anchor="start">Posaidon – AI Trading Desk on Databricks™</text>
 <text x="40" y="92" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="17" font-weight="500" fill="#5B6475" text-anchor="start">Lakehouse for market data and history · Lakebase for live decisions · RAG knowledge layer · AI/BI dashboard · Parts 6–8</text>
+<rect x="400" y="118" width="920" height="96" rx="18" fill="#EEF2FF" stroke="#4338CA" stroke-width="2.5"/>
+<text x="420" y="150" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="17" font-weight="800" fill="#4338CA" text-anchor="start">AI/BI DASHBOARD · Posaidon desk</text>
+<text x="1300" y="150" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="600" fill="#4338CA" text-anchor="end">Part 8 · presentation layer</text>
+<text x="420" y="178" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Desk · Agents · Research pages, refreshed from the Lakehouse each morning</text>
+<text x="420" y="199" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">reads Delta tables only, through the SQL warehouse – never the live Lakebase</text>
+<path d="M565,258 V218" fill="none" stroke="#4338CA" stroke-width="2.5" marker-end="url(#ahi)"/>
+<text x="579" y="246" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="600" fill="#4338CA" text-anchor="start">config.*</text>
+<path d="M875,258 V218" fill="none" stroke="#4338CA" stroke-width="2.5" marker-end="url(#ahi)"/>
+<text x="889" y="246" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="600" fill="#4338CA" text-anchor="start">history.*</text>
+<path d="M1160,258 V218" fill="none" stroke="#4338CA" stroke-width="2.5" marker-end="url(#ahi)"/>
+<text x="1174" y="246" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="600" fill="#4338CA" text-anchor="start">research.*</text>
+<g transform="translate(0,140)">
 <rect x="40" y="118" width="330" height="250" rx="14" fill="#F6F7F9" stroke="#9AA4B2" stroke-width="1.5"/>
 <text x="58" y="148" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="800" fill="#5B6475" text-anchor="start">DATA SOURCES</text>
 <rect x="58" y="166" width="294" height="34" rx="17" fill="#FFFFFF" stroke="#9AA4B2" stroke-width="1.2"/>
@@ -155,9 +167,11 @@
 <rect x="1480" y="852" width="420" height="150" rx="14" fill="#FDECEA" stroke="#B42318" stroke-width="2"/>
 <text x="1496" y="881" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Independent risk service</text>
 <text x="1496" y="904" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#B42318" text-anchor="start">own app posaidon-risk · own Lakebase role</text>
-<text x="1496" y="930" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Daily-loss limits 1% · 2% · 3%; can veto</text>
-<text x="1496" y="951" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">any trade. Only writer of risk_check;</text>
-<text x="1496" y="972" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">no answer means no trade (fails closed)</text>
+<text x="1496" y="930" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Rules in code, no human in the loop: daily</text>
+<text x="1496" y="951" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">loss limits 1% · 2% · 3%, veto any trade.</text>
+<text x="1496" y="972" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Only writer of risk_check; fails closed</text>
+<rect x="1752" y="862" width="136" height="26" rx="13" fill="#FFFFFF" stroke="#B42318" stroke-width="1.5"/>
+<text x="1820" y="880" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="800" fill="#B42318" text-anchor="middle">AUTOMATED · CODE</text>
 <path d="M1480,880 H1324" fill="none" stroke="#B42318" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#ahr)"/>
 <text x="1462" y="872" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="600" fill="#B42318" text-anchor="end">risk_check</text>
 <path d="M1900,927 H1920 V466 H1884" fill="none" stroke="#B42318" stroke-width="2.5" marker-end="url(#ahr)"/>
@@ -186,15 +200,6 @@
 <text x="1338" y="600" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="600" fill="#0E7490" text-anchor="middle" transform="rotate(-90 1338 600)">Delta Sync to AI Search</text>
 <path d="M1280,1015 H1412 V372 H1496" fill="none" stroke="#0E7490" stroke-width="2.5" marker-end="url(#ahc)"/>
 <text x="1404" y="700" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="600" fill="#0E7490" text-anchor="middle" transform="rotate(-90 1404 700)">RAG context (as_of)</text>
-<rect x="1480" y="1030" width="420" height="150" rx="14" fill="#EEF2FF" stroke="#4338CA" stroke-width="2"/>
-<text x="1496" y="1059" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">AI/BI dashboard</text>
-<text x="1496" y="1082" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#4338CA" text-anchor="start">Posaidon desk · Part 8</text>
-<text x="1496" y="1108" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Desk · Agents · Research pages, from the</text>
-<text x="1496" y="1129" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Lakehouse Delta tables history.*,</text>
-<text x="1496" y="1150" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">research.* and config.*</text>
-<circle cx="1180" cy="118" r="5" fill="#4338CA"/>
-<path d="M1180,118 V104 H1965 V1105 H1906" fill="none" stroke="#4338CA" stroke-width="2.5" marker-end="url(#ahi)"/>
-<text x="1700" y="97" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="600" fill="#4338CA" text-anchor="middle">AI/BI dashboard reads Delta tables in the Lakehouse (via SQL warehouse)</text>
 <rect x="40" y="1195" width="1280" height="110" rx="14" fill="#F6F7F9" stroke="#9AA4B2" stroke-width="1.5"/>
 <text x="60" y="1225" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="800" fill="#5B6475" text-anchor="start">THE TRADING DAY (UK)</text>
 <rect x="60" y="1239" width="276" height="52" rx="10" fill="#FFFFFF" stroke="#5B6475" stroke-width="1.5"/>
@@ -211,4 +216,5 @@
 <text x="1034" y="1281" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">backtests · RAG memory · leak test</text>
 <text x="40" y="1350" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12" font-weight="400" fill="#5B6475" text-anchor="start">Databricks™, Delta Lake, Lakebase, Lakeflow, Unity Catalog, AI Search, AI/BI and MLflow are trademarks of Databricks, Inc. Claude® is a trademark of Anthropic.</text>
 <text x="40" y="1370" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12" font-weight="400" fill="#5B6475" text-anchor="start">OpenAI and GPT are trademarks of OpenAI. Llama is a trademark of Meta Platforms, Inc. Illustrative architecture for demonstration only – not financial advice.</text>
+</g>
 </svg>
