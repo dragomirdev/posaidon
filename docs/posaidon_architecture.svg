@@ -33,23 +33,27 @@
 <rect x="420" y="170" width="210" height="140" rx="14" fill="#E6F4F2" stroke="#0F766E" stroke-width="2"/>
 <text x="436" y="199" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Ingestion</text>
 <text x="436" y="222" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#0F766E" text-anchor="start">Lakeflow</text>
-<text x="436" y="248" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Streaming + batch,</text>
-<text x="436" y="269" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">data quality rules</text>
+<text x="436" y="248" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Streaming + batch, quality</text>
+<text x="436" y="269" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">rules: bars, events and</text>
+<text x="436" y="290" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">documents</text>
 <rect x="650" y="170" width="200" height="140" rx="14" fill="#E6F4F2" stroke="#0F766E" stroke-width="2"/>
 <text x="666" y="199" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Bronze</text>
 <text x="666" y="222" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#0F766E" text-anchor="start">raw, replayable</text>
 <text x="666" y="248" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">fx_bars_raw</text>
 <text x="666" y="269" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">market_events_raw</text>
+<text x="666" y="290" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">documents_raw</text>
 <rect x="870" y="170" width="200" height="140" rx="14" fill="#E6F4F2" stroke="#0F766E" stroke-width="2"/>
 <text x="886" y="199" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Silver</text>
 <text x="886" y="222" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#0F766E" text-anchor="start">clean, de-duplicated</text>
 <text x="886" y="248" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">fx_bars_&lt;tf&gt;</text>
 <text x="886" y="269" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">market_events</text>
+<text x="886" y="290" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">documents</text>
 <rect x="1090" y="170" width="210" height="140" rx="14" fill="#E6F4F2" stroke="#0F766E" stroke-width="2"/>
 <text x="1106" y="199" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Gold</text>
-<text x="1106" y="222" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#0F766E" text-anchor="start">one feature table</text>
+<text x="1106" y="222" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#0F766E" text-anchor="start">features + text chunks</text>
 <text x="1106" y="248" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">features_&lt;tf&gt;: EMA 5/8/13,</text>
 <text x="1106" y="269" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">ATR 14, ADX 14</text>
+<text x="1106" y="290" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">rag_chunks: text passages</text>
 <path d="M630,240 H646" fill="none" stroke="#0F766E" stroke-width="2.5" marker-end="url(#aht)"/>
 <path d="M850,240 H866" fill="none" stroke="#0F766E" stroke-width="2.5" marker-end="url(#aht)"/>
 <path d="M1070,240 H1086" fill="none" stroke="#0F766E" stroke-width="2.5" marker-end="url(#aht)"/>
@@ -153,34 +157,27 @@
 <path d="M1780,922 H1800 V466 H1764" fill="none" stroke="#B42318" stroke-width="2.5" marker-end="url(#ahr)"/>
 <text x="1812" y="700" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="600" fill="#B42318" text-anchor="middle" transform="rotate(90 1812 700)">veto</text>
 <rect x="40" y="945" width="1280" height="222" rx="20" fill="#F7FCFD" stroke="#0E7490" stroke-width="2.5"/>
-<text x="60" y="977" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="17" font-weight="800" fill="#0E7490" text-anchor="start">RAG KNOWLEDGE LAYER · Databricks AI Search</text>
-<text x="1300" y="977" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="600" fill="#5B6475" text-anchor="end">Part 7 · what was known at decision time, never later</text>
-<rect x="60" y="993" width="290" height="128" rx="14" fill="#E6F6FA" stroke="#0E7490" stroke-width="2"/>
-<text x="76" y="1022" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Collect</text>
-<text x="76" y="1045" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#0E7490" text-anchor="start">every 15 min · Lakeflow job</text>
-<text x="76" y="1071" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">BoE, Fed, FRED, news →</text>
-<text x="76" y="1092" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">bronze.documents_raw</text>
-<path d="M350,1057 H366" fill="none" stroke="#0E7490" stroke-width="2.5" marker-end="url(#ahc)"/>
-<rect x="370" y="993" width="290" height="128" rx="14" fill="#E6F6FA" stroke="#0E7490" stroke-width="2"/>
-<text x="386" y="1022" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Clean &amp; chunk</text>
-<text x="386" y="1045" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#0E7490" text-anchor="start">silver → gold</text>
-<text x="386" y="1071" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">silver.documents →</text>
-<text x="386" y="1092" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">gold.rag_chunks</text>
-<path d="M660,1057 H676" fill="none" stroke="#0E7490" stroke-width="2.5" marker-end="url(#ahc)"/>
-<rect x="680" y="993" width="290" height="128" rx="14" fill="#E6F6FA" stroke="#0E7490" stroke-width="2"/>
-<text x="696" y="1022" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">AI Search index</text>
-<text x="696" y="1045" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#0E7490" text-anchor="start">Delta Sync · one unit</text>
-<text x="696" y="1071" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">embeddings + filter</text>
-<text x="696" y="1092" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">published_ts ≤ as_of</text>
-<path d="M970,1057 H986" fill="none" stroke="#0E7490" stroke-width="2.5" marker-end="url(#ahc)"/>
-<rect x="990" y="993" width="290" height="128" rx="14" fill="#E6F6FA" stroke="#0E7490" stroke-width="2"/>
-<text x="1006" y="1022" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">RAG MCP app</text>
-<text x="1006" y="1045" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#0E7490" text-anchor="start">posaidon-rag-mcp</text>
-<text x="1006" y="1071" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">search_market_context()</text>
-<text x="1006" y="1092" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">get_upcoming_events()</text>
-<text x="60" y="1149" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="500" fill="#5B6475" text-anchor="start">Nightly: yesterday's decisions become searchable memory · evaluation: recall, groundedness and a leak test that fails the job on any look-ahead</text>
-<path d="M40,300 H22 V1057 H56" fill="none" stroke="#0E7490" stroke-width="2.5" marker-end="url(#ahc)"/>
-<text x="14" y="700" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="600" fill="#0E7490" text-anchor="middle" transform="rotate(-90 14 700)">documents</text>
+<text x="60" y="977" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="17" font-weight="800" fill="#0E7490" text-anchor="start">RAG SERVING · Databricks AI Search</text>
+<text x="1300" y="977" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="600" fill="#5B6475" text-anchor="end">Part 7 · built from gold.rag_chunks · only what was known at decision time</text>
+<rect x="60" y="993" width="390" height="128" rx="14" fill="#E6F6FA" stroke="#0E7490" stroke-width="2"/>
+<text x="76" y="1022" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Nightly memory &amp; checks</text>
+<text x="76" y="1045" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#0E7490" text-anchor="start">Lakeflow jobs</text>
+<text x="76" y="1071" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">yesterday's decisions → documents_raw;</text>
+<text x="76" y="1092" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">recall, groundedness, leak test</text>
+<rect x="475" y="993" width="390" height="128" rx="14" fill="#E6F6FA" stroke="#0E7490" stroke-width="2"/>
+<text x="491" y="1022" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">AI Search index</text>
+<text x="491" y="1045" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#0E7490" text-anchor="start">Delta Sync · one unit</text>
+<text x="491" y="1071" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">embeddings of gold.rag_chunks,</text>
+<text x="491" y="1092" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">filter published_ts ≤ as_of</text>
+<rect x="890" y="993" width="390" height="128" rx="14" fill="#E6F6FA" stroke="#0E7490" stroke-width="2"/>
+<text x="906" y="1022" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">RAG MCP app</text>
+<text x="906" y="1045" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#0E7490" text-anchor="start">posaidon-rag-mcp</text>
+<text x="906" y="1071" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">search_market_context()</text>
+<text x="906" y="1092" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">get_upcoming_events()</text>
+<path d="M865,1057 H886" fill="none" stroke="#0E7490" stroke-width="2.5" marker-end="url(#ahc)"/>
+<text x="60" y="1149" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="500" fill="#5B6475" text-anchor="start">The documents themselves stay in the Lakehouse: bronze.documents_raw → silver.documents → gold.rag_chunks. The index is a serving copy, like Lakebase.</text>
+<path d="M1300,290 H1310 V926 H670 V989" fill="none" stroke="#0E7490" stroke-width="2.5" marker-end="url(#ahc)"/>
+<text x="1180" y="940" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="600" fill="#0E7490" text-anchor="middle">Delta Sync</text>
 <path d="M1280,1015 H1344 V372 H1376" fill="none" stroke="#0E7490" stroke-width="2.5" marker-end="url(#ahc)"/>
 <rect x="1360" y="1010" width="420" height="150" rx="14" fill="#EEF2FF" stroke="#4338CA" stroke-width="2"/>
 <text x="1376" y="1039" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">AI/BI dashboard</text>
