@@ -4,7 +4,7 @@ lakebase.py – connection to the Lakebase database
 Purpose
     One place that opens a psycopg connection to the Lakebase (PostgreSQL)
     database of the live session, with a short-lived OAuth token instead of a
-    stored password. Used by the decision service, the risk service, the desk
+    stored password. Used by the decision service, the risk service app, the desk
     MCP app and the nightly copy job.
 
 Configuration (environment variables, from the Lakebase project's Connect dialog)

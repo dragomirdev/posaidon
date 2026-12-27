@@ -13,15 +13,20 @@ Purpose
       4. asks the voting agents (Llama, Claude, OpenAI or any mix, as set in
          the agents parameter) to vote on the candidate,
       5. lets the decision desk decide: any disagreement means HOLD,
-      6. asks the independent risk service, which can veto or halve the size,
-      7. records the decision, votes and risk check in one transaction,
-      8. sends the order to the paper account, or asks the human first.
+      6. records the decision and votes,
+      7. asks the independent risk service (the posaidon-risk app), which
+         writes its own verdict to risk_check and can veto or halve the size,
+      8. sends the order to the paper account, or asks the human first - only
+         if the risk service's row in risk_check approves it.
 
 Safety
     - The agents are called before the write transaction starts, so a slow
       agent never holds database locks.
     - Every price level comes from rules.py; the agents only vote.
     - One decision per bar: Lakebase rejects a second row for the same bar.
+    - The desk cannot approve its own trades: only the risk service may write
+      risk_check (Lakebase role posaidon_risk), and if the risk service cannot
+      be reached the desk does not trade (fail closed).
     - The live strategy version must declare the desk's timeframe; otherwise
       the cycle stops, because its stops and targets were tuned for another
       bar length.
@@ -39,7 +44,8 @@ Parameters (job widgets)
     mode        : paper (orders go to the paper account) or human (the human
                   takes or skips each trade first)
     units       : standard trade size in units of GBP, for example 10000
-    equity_usd  : account equity used for the daily-loss limits, in USD
+    risk_app    : name of the risk service app, posaidon-risk (the account
+                  equity for the limits is the risk app's own setting)
     lakebase_host, lakebase_endpoint : the Lakebase project's connection details
     timeframe   : the desk's timeframe: 5m, 15m, 1h, 4h or 1d
 
@@ -60,7 +66,7 @@ from mlflow.deployments import get_deploy_client
 
 import broker as brk
 import lakebase
-import risk_service
+import risk_client
 import rules
 import timeframes
 
@@ -70,7 +76,7 @@ AGENTS = {name: (v if isinstance(v, dict) else {"endpoint": v, "kind": "agent"})
           for name, v in json.loads(dbutils.widgets.get("agents")).items()}
 MODE = dbutils.widgets.get("mode")
 UNITS = int(dbutils.widgets.get("units"))
-EQUITY = Decimal(dbutils.widgets.get("equity_usd"))
+RISK_APP = dbutils.widgets.get("risk_app")
 TIMEFRAME = timeframes.check(dbutils.widgets.get("timeframe"))
 BAR = timeframes.bar_length(TIMEFRAME)
 VOTER_INSTRUCTIONS = (                 # system message for plain chat models
@@ -358,6 +364,8 @@ with lakebase.connect() as conn:
     with conn.transaction():
         conn.execute("INSERT INTO session_day (session_date) VALUES (%s) "
                      "ON CONFLICT (session_date) DO NOTHING", (session_day,))
+    risk_client.refresh(RISK_APP, session_day)     # raises if the risk service is down
+    with conn.transaction():
         halted = conn.execute("SELECT halt_level FROM session_day WHERE session_date = %s",
                               (session_day,)).fetchone()[0] >= 3
         if position:
@@ -382,7 +390,7 @@ with lakebase.connect() as conn:
     votes = ask_agents(candidate, bar, version, as_of) if candidate else []
     decision = decide(candidate, votes)
 
-    # ---- 3. Record the decision, votes and risk check in one transaction ------
+    # ---- 3. Record the decision and the votes ---------------------------------
     with conn.transaction():
         cycle_id = conn.execute(
             """INSERT INTO decision_cycle (session_date, bar_ts, instrument, strategy_id,
@@ -402,22 +410,22 @@ with lakebase.connect() as conn:
                 (cycle_id, v["agent_name"], v["model_version"], v["vote"],
                  v["confidence"], v["reason"], v["trace_id"]))
 
-        if decision != "HOLD":
-            verdict = risk_service.check_trade(conn, session_day, EQUITY,
-                                               rules.d(bar["close"]), UNITS)
-            conn.execute(
-                """INSERT INTO risk_check (cycle_id, daily_pnl_pct, limit_level, approved, veto_reason)
-                   VALUES (%s, %s, %s, %s, %s)""",
-                (cycle_id, verdict.daily_pnl_pct, verdict.limit_level,
-                 verdict.approved, verdict.veto_reason))
-
-            # ---- 4. Route the approved trade --------------------------------
-            if verdict.approved and MODE == "paper":
-                brk.open_position(conn, BROKER, cycle_id, candidate.side, verdict.units,
+    # ---- 4. Independent risk check, then route the trade -------------------------
+    if decision != "HOLD":
+        risk_client.check(RISK_APP, cycle_id, session_day, UNITS)
+        # trust only the row the risk service wrote, never the HTTP answer alone
+        row = conn.execute("SELECT approved, units_allowed FROM risk_check WHERE cycle_id = %s",
+                           (cycle_id,)).fetchone()
+        conn.commit()
+        if row is None:
+            print(f"{cycle_id}: no risk check recorded - no trade (fail closed)")
+        elif row[0] and MODE == "paper":
+            with conn.transaction():
+                brk.open_position(conn, BROKER, cycle_id, candidate.side, int(row[1]),
                                   candidate.entry, candidate.stop, candidate.target)
                 conn.execute("UPDATE session_day SET trades_count = trades_count + 1 "
                              "WHERE session_date = %s", (session_day,))
-            elif verdict.approved and MODE == "human":
-                notify_human(cycle_id, candidate, verdict.units)
+        elif row[0] and MODE == "human":
+            notify_human(cycle_id, candidate, int(row[1]))
 
 print(f"{bar_ts}: candidate={candidate.side if candidate else None} decision={decision}")

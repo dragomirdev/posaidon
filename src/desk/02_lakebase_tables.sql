@@ -67,7 +67,9 @@ CREATE TABLE IF NOT EXISTS agent_vote (
 -- -----------------------------------------------------------------------------
 -- risk_check
 -- What it is : the independent risk service's verdict on each decision.
--- Purpose    : proves that every trade passed the daily-loss limits.
+-- Purpose    : proves that every trade passed the daily-loss limits. Only the
+--              risk service app (role posaidon_risk) may insert rows: see
+--              02b_lakebase_roles.sql. The desk trades only if a row exists.
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS risk_check (
   cycle_id       uuid         PRIMARY KEY REFERENCES decision_cycle, -- decision checked
@@ -75,6 +77,7 @@ CREATE TABLE IF NOT EXISTS risk_check (
   limit_level    smallint     NOT NULL,       -- 0 none, 1/2/3 = limit reached
   approved       boolean      NOT NULL,       -- TRUE if the trade may go ahead
   veto_reason    text,                        -- why not, if vetoed
+  units_allowed  integer,                     -- size the risk service allows (halved at the 1% level)
   checked_at     timestamptz  NOT NULL DEFAULT now() -- when the check ran
 );
 

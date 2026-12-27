@@ -160,6 +160,7 @@ CREATE TABLE IF NOT EXISTS history.risk_check (
   limit_level    INT,                   -- 0 = no limit reached, 1/2/3 = the 1%/2%/3% level
   approved       BOOLEAN   NOT NULL,    -- the risk service's verdict
   veto_reason    STRING,                -- why it vetoed, if it did
+  units_allowed  INT,                   -- size the risk service allowed
   checked_at     TIMESTAMP NOT NULL,    -- when the check ran (UTC)
   trade_date     DATE      NOT NULL     -- partition column
 ) PARTITIONED BY (trade_date);
