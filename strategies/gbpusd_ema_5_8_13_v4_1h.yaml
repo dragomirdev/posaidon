@@ -1,0 +1,20 @@
+# Version 4: the same rules on 1-hour bars, for the initial setup on the free
+# Databricks account. An untested starting point: backtest it and tune the
+# pips before promoting it.
+strategy_id: gbpusd_ema_5_8_13
+version: 4
+instrument: GBPUSD
+timeframe: 1h
+ema: [5, 8, 13]
+live_session:
+  timezone: America/New_York
+  start: "09:30"   # 14:30 UK
+  end: "17:00"     # 22:00 UK
+breakout_avoidance_candles: 15
+atr_period: 14
+stop_loss_atr_multiple: 2.5
+take_profit_pips: 35
+trailing:
+  activation_pips: 20
+  distance_pips: 10
+spread_pips: 1.5

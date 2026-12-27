@@ -1,0 +1,17 @@
+strategy_id: gbpusd_ema_5_8_13
+version: 3
+instrument: GBPUSD
+timeframe: 5m
+ema: [5, 8, 13]
+live_session:
+  timezone: America/New_York
+  start: "09:30"   # 14:30 UK
+  end: "17:00"     # 22:00 UK
+breakout_avoidance_candles: 15
+atr_period: 14
+stop_loss_atr_multiple: 2.5
+take_profit_pips: 35
+trailing:
+  activation_pips: 20
+  distance_pips: 10
+spread_pips: 1.5
