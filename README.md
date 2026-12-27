@@ -17,7 +17,7 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 
 ## Contents
 
-1. [How it works](#1-how-it-works)
+1. [How it works](#1-how-it-works) — including [one decision, step by step](#11-one-decision-step-by-step)
 2. [Repository layout](#2-repository-layout)
 3. [What you need](#3-what-you-need)
 4. [The one configuration file: `databricks.yml`](#4-the-one-configuration-file-databricksyml)
@@ -47,6 +47,72 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 - **AI voters** are Model Serving endpoints. By default one voter, **Meta Llama 3.3 70B Instruct** (free, Databricks-hosted). Claude and OpenAI can be added with one setting.
 - **RAG layer** (Part 7): central-bank statements, economic data and the desk's own decision history, searchable through Databricks AI Search, always filtered to what was known at decision time (no look-ahead).
 - **Dashboard** (Part 8): one Databricks AI/BI dashboard with three pages — Desk, Agents, Research.
+
+
+### 1.1 One decision, step by step
+
+Every bar of the chosen timeframe (once an hour by default, between 14:30 and 22:00 UK), the job `posaidon-desk-cycle` runs the four steps of the **decision service** on the right of the diagram.
+
+#### Step 1 — the rule engine (plain code, no AI)
+
+The rule engine (`src/desk/rules.py`, called from `30_decision_cycle.py`) reads two synced tables from Lakebase with an ordinary **SQL query** — this is the arrow labelled *SQL read*:
+
+| Lakebase table | Copied from (Delta) | What the rule engine takes from it |
+|---|---|---|
+| `strategy_live` | `config.strategy_config` | The parameters of the version with status `live` (the `params` JSON) |
+| `features_live` | `gold.features_<tf>` | The latest closed bars with EMA 5/8/13, ATR 14 and ADX 14 |
+
+From these it decides whether there is a **candidate trade**: EMA 5 above EMA 8 above EMA 13 gives a BUY candidate, the reverse a SELL; no candidate outside the session or on a breakout bar. For a candidate it works out the entry, stop and target **from the strategy version, not from fixed code**:
+
+| Setting in `strategies/*.yaml` | Meaning | Version 4 (1-hour bars) |
+|---|---|---|
+| `atr_period` | ATR (Average True Range) = the average size of the last *n* bars, a measure of how much GBP/USD is moving | 14 |
+| `stop_loss_atr_multiple` | Stop-loss distance = multiple × ATR. With ATR at 12 pips the stop is 30 pips away; in a calmer market with ATR at 8 it is 20 pips. The stop widens when the market is volatile and tightens when it is quiet. | 2.5 |
+| `take_profit_pips` | Fixed profit target from the entry | 35 |
+| `trailing.activation_pips` / `distance_pips` | Once the trade is this far in profit, the stop follows the price at this distance | 20 / 10 |
+| `breakout_avoidance_candles` | No entry on a bar that closes beyond the range of the previous *n* bars | 15 |
+| `live_session` | Trading window, in New York time | 09:30–17:00 (14:30–22:00 UK) |
+
+So "2.5 × ATR" in the diagram is version 4's setting. Promote a new version with a different multiple and the rule engine uses it from the next bar, with no code change.
+
+#### Step 2 — the AI voters, and where their information comes from
+
+If there is a candidate, every voter in the `agents` setting is asked: *"Here is the candidate, here are the indicators — BUY, SELL or HOLD?"* There are two kinds of voter, and they get their information differently:
+
+| | `"kind": "model"` — a plain chat model **(default)** | An **agent** endpoint (your own, with tools) |
+|---|---|---|
+| Example | `databricks-meta-llama-3-3-70b-instruct`, `posaidon-claude`, `posaidon-gpt` | An agent you build on Llama, Claude or GPT and deploy as a serving endpoint |
+| What it gets | Everything in the **prompt**: the candidate (side, entry, stop, target) and the indicator values from `features_live` | The prompt, **plus** tools it can call itself through MCP |
+| Lakebase MCP tools | No | Yes (see below) |
+| RAG context | No | Yes (see below) |
+| Set in `databricks.yml` | `{"llama_judgement": {"endpoint": "…", "kind": "model"}}` | `{"my_agent": "my-agent-endpoint"}` (a plain string) |
+
+The two incoming arrows on step 2 in the diagram are for **agent** voters. MCP (Model Context Protocol) is simply the standard way an agent calls tools; Posaidon has four MCP servers, and one agent can be connected to all of them at once:
+
+| MCP server | Tools | Reads from | Arrow in the diagram |
+|---|---|---|---|
+| Managed Unity Catalog functions, schema `posaidon.config` | `get_live_strategy()` | Delta (`config.strategy_config`) | *MCP tools* |
+| Managed Unity Catalog functions, schema `posaidon.gold` | `get_latest_features()` | Delta (`gold.features_<tf>`) | *MCP tools* |
+| Desk app `posaidon-desk-mcp` | `get_open_position()`, `get_risk_status()` | Lakebase (live register) | *MCP tools* |
+| RAG app `posaidon-rag-mcp` | `search_market_context(query, as_of)`, `get_upcoming_events(as_of)` | AI Search index + Lakebase event cache | *RAG context (as_of)* |
+
+What happens inside one vote of an agent voter:
+
+1. The decision cycle sends the agent the candidate, the indicators and the **decision time `as_of`** (the close of the bar).
+2. The agent decides which tools it needs. Typically it checks the open position and today's loss level (desk app), and asks the RAG app for context: *"What did the Bank of England say about rates?"* with `as_of` set to the decision time.
+3. The RAG app returns only passages **published at or before `as_of`**, each with a `chunk_id`, and upcoming releases from the event cache that `posaidon-rag-prefetch` filled at 14:25 UK. The agent never sees news from after the bar — the same rule that makes backtests honest.
+4. The agent answers in JSON: `vote`, `confidence`, `reason` and `evidence_ids` (the chunk IDs it relied on).
+5. The vote is written to `agent_vote` in Lakebase with the MLflow trace ID, so every tool call and every passage behind a vote can be looked up later. `agents/vote_writer.py` (Part 7) adds two checks for agent voters: chunk IDs the agent did not actually retrieve are dropped as invented, and a vote without any valid citation has its confidence lowered to at most 0.3.
+
+To create an agent voter: build an agent in the Databricks workspace (for example with the Mosaic AI Agent Framework or Agent Bricks) on the model you want, add the MCP servers — `https://<workspace>/api/2.0/mcp/functions/posaidon/config/get_live_strategy`, `https://<workspace>/api/2.0/mcp/functions/posaidon/gold/get_latest_features`, and the two apps' URLs followed by `/mcp` (a workspace admin may first need to switch on *Managed MCP Servers* on the workspace **Previews** page; the URLs are listed under **Agents → MCP Servers**) — give it the instructions from `agents/vote_writer.py`, deploy it as a serving endpoint, and put its name in `agents`.
+
+> **Current status of the code.** The default plain-model voters are fully wired and are what the replay and the dashboard screenshots use. For agent voters, `30_decision_cycle.py` already sends the question, asks for the MLflow trace and records the vote; the citation checks in `agents/vote_writer.py` are provided as a separate module and still need to be called from the decision cycle. Treat agent voters as the next step to build and test on your workspace.
+
+#### Steps 3 and 4 — decision desk and record
+
+- **Decision desk:** trades only if every voter answered, every vote agrees with the candidate's side, and the average confidence is at least 0.6. One HOLD or one opposite vote means no trade.
+- **Independent risk service:** checks today's loss against the 1%, 2% and 3% limits and can veto any trade. These limits are not in the strategy file, so no strategy version — and no agent — can loosen them.
+- **Record:** the decision, every vote, the risk check, the paper order and the position are written to the Lakebase register (append-only). After 22:00 they are copied to `history.*` in Delta, where the dashboard and the research jobs read them.
 
 ---
 
@@ -260,7 +326,7 @@ Keep the Llama default, or add Claude and/or OpenAI as described in section 7.
 
 ### Step 9 — Connect the agents' tools (MCP)
 
-The voters can use three MCP servers: the two managed Unity Catalog function servers (for `get_live_strategy`, `get_latest_features`) and the desk app (`<app-url>/mcp`, for `get_open_position`, `get_risk_status`). With the default `"kind": "model"` voters, the tools are not needed: the decision cycle puts the candidate and the indicators into the prompt. MCP is only needed if you build a tool-using **agent** and give its endpoint name as the voter (section 7).
+Only needed for **agent** voters. The default plain-model voters get everything in the prompt and need no tools. To use tools and RAG, build an agent connected to the four MCP servers and use its endpoint as a voter — see [1.1, Step 2](#step-2--the-ai-voters-and-where-their-information-comes-from).
 
 ### Step 10 — Run the desk in paper mode
 
