@@ -37,23 +37,9 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 
 ## 1. How it works
 
-```
- Market data ─► Lakehouse (Delta)                      Lakebase (PostgreSQL)
-               bronze ─► silver ─► gold features ──sync──► features_live, strategy_live
-                                                                │
-   strategies/*.yaml ─► config.strategy_config ──sync───────────┘
-                                                                ▼
-                              rule engine ─► candidate trade (BUY/SELL or none)
-                                                                │
-              AI voters (Llama / Claude / OpenAI) ◄─ MCP tools ─┤  + RAG context (Part 7)
-                                                                ▼
-                              decision desk (all voters must agree) ─► risk service
-                                                                ▼
-                              paper broker ─► register in Lakebase (append-only)
-                                                                │ every evening
-                                                                ▼
-                     history.* in Delta ─► outcomes, backtests ─► AI/BI dashboard
-```
+![Posaidon architecture: Lakehouse, Lakebase, decision service, RAG knowledge layer and AI/BI dashboard](docs/posaidon_architecture.png)
+
+*The full architecture (Parts 6–8). An editable vector version is in [`docs/posaidon_architecture.svg`](docs/posaidon_architecture.svg).*
 
 - **Lakehouse (Delta Lake + Unity Catalog)**, catalog `posaidon`: market data, features, strategy versions, history and research.
 - **Lakebase (managed PostgreSQL)**, schema `trading_live`: the live session — decisions, votes, risk checks, orders and positions. The register is append-only, enforced by database triggers.
@@ -114,6 +100,8 @@ posaidon/
     app.py, retrieval.py, app.yaml, requirements.txt
   agents/
     vote_writer.py               # votes that cite their evidence (Part 7)
+  docs/
+    posaidon_architecture.png    # the architecture diagram used in this README (and .svg)
 ```
 
 ---
