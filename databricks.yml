@@ -1,0 +1,304 @@
+# =============================================================================
+# databricks.yml – Posaidon bundle (Parts 6, 7 and 8: desk, RAG layer, dashboard)
+# Deploys the jobs and the desk MCP app from the PyCharm project with
+#   databricks bundle deploy -t dev
+# Times are in New York time, so the schedule follows the session (09:30-17:00
+# New York = 14:30-22:00 UK for most of the year) through every clock change.
+# Sized for the free Databricks account: jobs run only around the session,
+# synced tables are refreshed on demand, and the apps are started each morning.
+#
+# CHART TIMEFRAME – change these two variables together, then deploy and run
+# posaidon-switch-timeframe (see src/desk/timeframes.py):
+#
+#   timeframe   desk_schedule               desk_schedule_tz   runs per weekday
+#   5m          30 0/5 9-17 ? * MON-FRI     America/New_York   108
+#   15m         30 0/15 9-17 ? * MON-FRI    America/New_York   36
+#   1h          30 0 9-17 ? * MON-FRI       America/New_York   9
+#   4h          30 0 0/4 ? * MON-FRI        UTC                6
+#   1d          30 5 17 ? * MON-FRI         America/New_York   1  (match your feed's daily close)
+#
+# AGENTS' MODELS – set the agents variable to one of these presets. For Claude
+# or OpenAI, first run posaidon-model-endpoints (see src/desk/06_model_endpoints.py)
+# with providers set to claude, openai or claude,openai.
+#
+#   Llama only (default, Databricks-hosted, works on the free account):
+#     {"llama_judgement": {"endpoint": "databricks-meta-llama-3-3-70b-instruct", "kind": "model"}}
+#   Claude only:
+#     {"claude_judgement": {"endpoint": "posaidon-claude", "kind": "model"}}
+#   OpenAI only:
+#     {"gpt_judgement": {"endpoint": "posaidon-gpt", "kind": "model"}}
+#   Claude and OpenAI (both must agree before the desk trades):
+#     {"claude_judgement": {"endpoint": "posaidon-claude", "kind": "model"},
+#      "gpt_judgement": {"endpoint": "posaidon-gpt", "kind": "model"}}
+#   Llama, Claude and OpenAI (three parties voting):
+#     {"llama_judgement": {"endpoint": "databricks-meta-llama-3-3-70b-instruct", "kind": "model"},
+#      "claude_judgement": {"endpoint": "posaidon-claude", "kind": "model"},
+#      "gpt_judgement": {"endpoint": "posaidon-gpt", "kind": "model"}}
+#
+# "kind": "model" is a plain chat model that votes from the prompt. To give a
+# model the desk's MCP tools, build an agent on it and give the agent's
+# endpoint name as a plain string instead: {"claude_judgement": "my-agent"}.
+# =============================================================================
+bundle:
+  name: posaidon
+
+variables:
+  timeframe:
+    description: Chart timeframe of the desk - 5m, 15m, 1h, 4h or 1d
+    default: 1h
+  data_source:
+    description: Market data feed - yahoo (free, delayed, demo only) or custom (your own fetch code)
+    default: yahoo
+  desk_schedule:
+    description: Quartz schedule of the desk job for that timeframe (see the table above)
+    default: "30 0 9-17 ? * MON-FRI"
+  desk_schedule_tz:
+    description: Time zone of desk_schedule
+    default: America/New_York
+  lakebase_branch:
+    description: projects/<project-id>/branches/<branch-id>
+  postgres_database:
+    description: The Lakebase project's Postgres database
+    default: databricks_postgres
+  warehouse_id:
+    description: SQL warehouse for the SQL tasks (the free account has one, 2X-Small)
+  lakebase_catalog:
+    description: Unity Catalog catalog registered for the Lakebase project's database
+  lakebase_host:
+    description: Lakebase endpoint host, from the project's Connect dialog
+  lakebase_endpoint:
+    description: projects/<project-id>/branches/<branch-id>/endpoints/<endpoint-id>
+  agents:
+    description: Voting agents - JSON map of agent name -> endpoint (presets above)
+    default: '{"llama_judgement": {"endpoint": "databricks-meta-llama-3-3-70b-instruct", "kind": "model"}}'
+  model_providers:
+    description: External models to create - claude, openai or claude,openai
+    default: claude
+  claude_model:
+    description: Anthropic model ID for posaidon-claude (check Anthropic's model list)
+    default: claude-sonnet-4-5
+  openai_model:
+    description: OpenAI model ID for posaidon-gpt (check OpenAI's model list)
+    default: gpt-5
+  judge_endpoint:
+    description: Chat model endpoint used as the groundedness judge in the RAG evaluation (Part 7)
+    default: databricks-meta-llama-3-3-70b-instruct
+  apps:
+    description: Apps to start each morning (the free account allows 3 apps; each stops after 24 hours)
+    default: posaidon-desk-mcp,posaidon-rag-mcp
+
+targets:
+  dev:
+    default: true
+
+resources:
+  # ---- The Posaidon dashboard (AI/BI): desk, agents and research --------
+  # Reads the Delta history copied from Lakebase each evening, so it shows
+  # everything up to the last register copy. Built by tools/build_dashboard.py.
+  dashboards:
+    posaidon_desk:
+      display_name: Posaidon desk
+      file_path: ./src/dashboards/posaidon_desk.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+
+  jobs:
+    # ---- 09:00 New York (14:00 UK): start the apps, refresh the rules ------
+    desk_morning:
+      name: posaidon-desk-morning
+      schedule:
+        quartz_cron_expression: "0 0 9 ? * MON-FRI"
+        timezone_id: America/New_York
+      tasks:
+        - task_key: start_apps
+          notebook_task:
+            notebook_path: ./src/desk/09_morning_start.py
+            base_parameters: {apps: "${var.apps}"}
+        - task_key: sync_strategy
+          depends_on: [{task_key: start_apps}]
+          notebook_task:
+            notebook_path: ./src/desk/12_sync_tables.py
+            base_parameters: {lakebase_catalog: "${var.lakebase_catalog}", tables: strategy_live}
+
+    # ---- Once per bar of the chosen timeframe (see the table above) --------
+    # The first run of the day also catches up the overnight bars, so the
+    # indicators are settled before the session opens at 09:30 New York.
+    desk_cycle:
+      name: posaidon-desk-cycle
+      max_concurrent_runs: 1
+      schedule:
+        quartz_cron_expression: ${var.desk_schedule}
+        timezone_id: ${var.desk_schedule_tz}
+      tasks:
+        - task_key: bars
+          notebook_task:
+            notebook_path: ./src/desk/10_bars_ingest.py
+            base_parameters: {timeframe: "${var.timeframe}", data_source: "${var.data_source}"}
+        - task_key: features
+          depends_on: [{task_key: bars}]
+          notebook_task:
+            notebook_path: ./src/desk/11_features.py
+            base_parameters: {timeframe: "${var.timeframe}"}
+        - task_key: sync_features
+          depends_on: [{task_key: features}]
+          notebook_task:
+            notebook_path: ./src/desk/12_sync_tables.py
+            base_parameters: {lakebase_catalog: "${var.lakebase_catalog}", tables: features_live}
+        - task_key: decide
+          depends_on: [{task_key: sync_features}]
+          notebook_task:
+            notebook_path: ./src/desk/30_decision_cycle.py
+            base_parameters:
+              agents: ${var.agents}
+              mode: paper
+              units: "10000"
+              equity_usd: "1000"
+              lakebase_host: ${var.lakebase_host}
+              lakebase_endpoint: ${var.lakebase_endpoint}
+              timeframe: ${var.timeframe}
+
+    # ---- After the session: register to Delta, then outcomes ---------------
+    desk_nightly:
+      name: posaidon-desk-nightly
+      schedule:
+        quartz_cron_expression: "0 20 17 ? * MON-FRI"
+        timezone_id: America/New_York          # 22:20 UK, after the last decision
+      tasks:
+        - task_key: copy_register
+          notebook_task:
+            notebook_path: ./src/desk/40_copy_register.py
+            base_parameters:
+              trade_date: ""
+              lakebase_host: ${var.lakebase_host}
+              lakebase_endpoint: ${var.lakebase_endpoint}
+        - task_key: outcomes
+          depends_on: [{task_key: copy_register}]
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file: {path: ./src/desk/41_decision_outcome.sql}
+            parameters: {timeframe: "${var.timeframe}"}
+
+    # ---- On demand: switch timeframe, check the network, register, ... -----
+    model_endpoints:
+      name: posaidon-model-endpoints
+      tasks:
+        - task_key: endpoints
+          notebook_task:
+            notebook_path: ./src/desk/06_model_endpoints.py
+            base_parameters:
+              providers: ${var.model_providers}
+              claude_model: ${var.claude_model}
+              openai_model: ${var.openai_model}
+    switch_timeframe:
+      name: posaidon-switch-timeframe
+      tasks:
+        - task_key: switch
+          notebook_task:
+            notebook_path: ./src/desk/05_switch_timeframe.py
+            base_parameters:
+              timeframe: ${var.timeframe}
+              lakebase_catalog: ${var.lakebase_catalog}
+              lakebase_branch: ${var.lakebase_branch}
+              postgres_database: ${var.postgres_database}
+
+    network_check:
+      name: posaidon-network-check
+      tasks:
+        - task_key: check
+          notebook_task:
+            notebook_path: ./src/desk/00_check_network.py
+            base_parameters: {urls: ""}         # put your data feed's address first
+
+    strategy_register:
+      name: posaidon-strategy-register
+      tasks:
+        - task_key: register
+          notebook_task:
+            notebook_path: ./src/desk/20_register_strategy.py
+            base_parameters:
+              strategies_dir: ../../strategies
+              git_commit: ${bundle.git.commit}
+              created_by: ${workspace.current_user.userName}
+
+    strategy_backtest:
+      name: posaidon-strategy-backtest
+      tasks:
+        - task_key: backtest
+          notebook_task:
+            notebook_path: ./src/desk/50_backtest.py
+            base_parameters: {strategy_id: gbpusd_ema_5_8_13, version: "4", days: "400"}
+
+    strategy_promote:                     # human only: see the permissions below
+      name: posaidon-strategy-promote
+      permissions:
+        - level: CAN_MANAGE_RUN
+          user_name: ${workspace.current_user.userName}
+      tasks:
+        - task_key: promote
+          notebook_task:
+            notebook_path: ./src/desk/21_promote_strategy.py
+            base_parameters: {strategy_id: gbpusd_ema_5_8_13, version: "", approver: ""}
+        - task_key: sync_strategy
+          depends_on: [{task_key: promote}]
+          notebook_task:
+            notebook_path: ./src/desk/12_sync_tables.py
+            base_parameters: {lakebase_catalog: "${var.lakebase_catalog}", tables: strategy_live}
+
+    # ---- Part 7: the RAG layer (knowledge library and AI Search index) -----
+    rag_ingest:
+      name: posaidon-rag-ingest
+      schedule:
+        quartz_cron_expression: "0 0/15 * ? * MON-FRI"
+        timezone_id: UTC
+      tasks:
+        - task_key: collect
+          notebook_task: {notebook_path: ./src/rag/02_collect.py}
+        - task_key: prepare
+          depends_on: [{task_key: collect}]
+          notebook_task: {notebook_path: ./src/rag/03_prepare.py}
+
+    rag_prefetch:
+      name: posaidon-rag-prefetch
+      schedule:
+        quartz_cron_expression: "0 25 9 ? * MON-FRI"
+        timezone_id: America/New_York          # 14:25 UK for most of the year
+      tasks:
+        - task_key: prefetch
+          notebook_task:
+            notebook_path: ./src/rag/05_prefetch_events.py
+            base_parameters: {warehouse_id: "${var.warehouse_id}"}
+
+    rag_nightly:
+      name: posaidon-rag-nightly
+      schedule:
+        quartz_cron_expression: "0 30 18 ? * MON-FRI"
+        timezone_id: America/New_York          # 23:30 UK, after the register copy
+      tasks:
+        - task_key: decision_memory
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file: {path: ./src/rag/02b_decision_memory.sql}
+        - task_key: prepare
+          depends_on: [{task_key: decision_memory}]
+          notebook_task: {notebook_path: ./src/rag/03_prepare.py}
+        - task_key: evaluate
+          depends_on: [{task_key: prepare}]
+          notebook_task:
+            notebook_path: ./src/rag/06_evaluate.py
+            base_parameters:
+              warehouse_id: "${var.warehouse_id}"
+              judge_endpoint: "${var.judge_endpoint}"
+
+  apps:
+    desk_mcp:
+      name: posaidon-desk-mcp
+      source_code_path: ./app_desk       # app.py, app.yaml, requirements.txt and a copy of lakebase.py
+
+    # ---- Part 7: MCP server with search_market_context and get_upcoming_events
+    rag_mcp:
+      name: posaidon-rag-mcp
+      source_code_path: ./app_rag
+      resources:
+        - name: sql_warehouse
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE

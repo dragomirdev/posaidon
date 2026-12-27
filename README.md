@@ -1,1 +1,458 @@
-# posaidon
+# Posaidon – an AI trading desk on Databricks
+
+Posaidon is an experimental, multi-agent trading desk for **GBP/USD**, built entirely on the Databricks™ platform and designed to run on the **free Databricks account (Free Edition)**. A rule engine proposes a trade, one or more AI models vote **BUY, SELL or HOLD**, a risk service has the final word, and every decision, vote and trade is recorded so it can be explained later.
+
+It is the companion code to my LinkedIn newsletter series *Building an Automated Trading System* (newsletter: **Cloud, Data & AI Architecture**):
+
+| Part | Article |
+|---|---|
+| 5 | [Posaidon: Building a Trading Lakehouse on Databricks](https://www.linkedin.com/pulse/automated-trading-part-5-posaidon-building-lakehouse-kovacevic-kii2e/) |
+| 6 | [Improving the AI Trading Desk: Lakebase for the Live Session, Lakehouse for History](https://www.linkedin.com/pulse/improving-ai-trading-desk-lakebase-live-session-dragomir-kovacevic-kw7ce/) – code: [1 of 2](https://www.linkedin.com/pulse/posaidon-part-6-implementation-1-2-tables-features-rules-kovacevic-kkhge/), [2 of 2](https://www.linkedin.com/pulse/posaidon-part-6-implementation-2-risk-decisions-models-kovacevic-nwcxe/) |
+| 7 | [Giving Posaidon a Memory: RAG for the AI Trading Desk](https://www.linkedin.com/pulse/giving-posaidon-memory-rag-ai-trading-desk-dragomir-kovacevic-5m1ze/) |
+| 8 | [Watching Posaidon: the AI Trading Desk Dashboard](https://www.linkedin.com/pulse/watching-posaidon-ai-trading-desk-dashboard-dragomir-kovacevic-owace/) |
+
+> ⚠️ **For demonstration only.** Posaidon is an educational experiment on a paper account. Nothing in this repository is financial advice, investment advice or a recommendation to buy or sell anything. I am not a financial adviser, and I take no responsibility in any shape or form for any decision, trade, investment or loss made by anyone on the basis of this code. Trading foreign exchange carries a high level of risk and you can lose more than you put in. Run it in **paper mode** only, and speak to a qualified adviser before you risk real money.
+
+---
+
+## Contents
+
+1. [How it works](#1-how-it-works)
+2. [Repository layout](#2-repository-layout)
+3. [What you need](#3-what-you-need)
+4. [The one configuration file: `databricks.yml`](#4-the-one-configuration-file-databricksyml)
+5. [Secrets](#5-secrets)
+6. [Installation, step by step](#6-installation-step-by-step)
+7. [Choosing the AI voters: Llama, Claude, OpenAI](#7-choosing-the-ai-voters-llama-claude-openai)
+8. [Changing the chart timeframe](#8-changing-the-chart-timeframe)
+9. [Market data: Yahoo Finance or your own feed](#9-market-data-yahoo-finance-or-your-own-feed)
+10. [The RAG layer (Part 7)](#10-the-rag-layer-part-7)
+11. [The dashboard and the replay (Part 8)](#11-the-dashboard-and-the-replay-part-8)
+12. [Running on the free Databricks account](#12-running-on-the-free-databricks-account)
+13. [Daily operation](#13-daily-operation)
+14. [Troubleshooting](#14-troubleshooting)
+15. [Disclaimer and trademarks](#15-disclaimer-and-trademarks)
+
+---
+
+## 1. How it works
+
+```
+ Market data ─► Lakehouse (Delta)                      Lakebase (PostgreSQL)
+               bronze ─► silver ─► gold features ──sync──► features_live, strategy_live
+                                                                │
+   strategies/*.yaml ─► config.strategy_config ──sync───────────┘
+                                                                ▼
+                              rule engine ─► candidate trade (BUY/SELL or none)
+                                                                │
+              AI voters (Llama / Claude / OpenAI) ◄─ MCP tools ─┤  + RAG context (Part 7)
+                                                                ▼
+                              decision desk (all voters must agree) ─► risk service
+                                                                ▼
+                              paper broker ─► register in Lakebase (append-only)
+                                                                │ every evening
+                                                                ▼
+                     history.* in Delta ─► outcomes, backtests ─► AI/BI dashboard
+```
+
+- **Lakehouse (Delta Lake + Unity Catalog)**, catalog `posaidon`: market data, features, strategy versions, history and research.
+- **Lakebase (managed PostgreSQL)**, schema `trading_live`: the live session — decisions, votes, risk checks, orders and positions. The register is append-only, enforced by database triggers.
+- **Strategy rules are versioned configuration**: YAML files in Git → `config.strategy_config` → a version moves from `draft` to `backtested` to `live`, and only a human promotes it.
+- **AI voters** are Model Serving endpoints. By default one voter, **Meta Llama 3.3 70B Instruct** (free, Databricks-hosted). Claude and OpenAI can be added with one setting.
+- **RAG layer** (Part 7): central-bank statements, economic data and the desk's own decision history, searchable through Databricks AI Search, always filtered to what was known at decision time (no look-ahead).
+- **Dashboard** (Part 8): one Databricks AI/BI dashboard with three pages — Desk, Agents, Research.
+
+---
+
+## 2. Repository layout
+
+```
+posaidon/
+  databricks.yml                 # THE configuration file: all settings, jobs, apps, dashboard
+  strategies/
+    gbpusd_ema_5_8_13.yaml       # version 3, 5-minute bars
+    gbpusd_ema_5_8_13_v4_1h.yaml # version 4, 1-hour bars (start here on the free account)
+  src/desk/                      # Parts 6 and 8: the trading desk
+    00_check_network.py          # can the workspace reach your data feed?
+    01_lakehouse_tables.sql      # Delta schemas and tables in catalog posaidon
+    02_lakebase_tables.sql       # operational tables in Lakebase (schema trading_live)
+    03_synced_tables.py          # strategy_live and features_live synced tables (run once)
+    04_uc_tools.sql              # Unity Catalog functions get_live_strategy, get_latest_features
+    05_switch_timeframe.py       # move the desk to another chart timeframe
+    06_model_endpoints.py        # optional: Claude and OpenAI serving endpoints
+    09_morning_start.py          # starts the apps before the session
+    10_bars_ingest.py            # feed -> bronze -> silver (Yahoo Finance by default)
+    11_features.py               # silver -> gold.features_<timeframe>
+    12_sync_tables.py            # refresh a synced table in Lakebase
+    20_register_strategy.py      # YAML in Git -> config.strategy_config
+    21_promote_strategy.py       # backtested -> live (human only)
+    30_decision_cycle.py         # one decision per bar: rules, votes, risk, paper order
+    40_copy_register.py          # Lakebase register -> Delta history, every evening
+    41_decision_outcome.sql      # what the market did 1 and 4 hours after each decision
+    50_backtest.py               # replays a strategy version over history (MLflow)
+    60_replay_agents.py          # demo data: replays 30 days of bars through the voters
+    broker.py, human_actions.py, indicators.py, lakebase.py,
+    risk_service.py, rules.py, timeframes.py   # shared modules
+  src/dashboards/
+    posaidon_desk.lvdash.json    # the AI/BI dashboard (generated)
+  tools/
+    build_dashboard.py           # regenerates the dashboard JSON
+  app_desk/                      # Databricks App: MCP server for the live register
+    app.py, app.yaml, lakebase.py, requirements.txt
+  src/rag/                       # Part 7: the RAG layer
+    01_tables.sql                # Delta tables for documents and chunks
+    01b_lakebase_rag.sql         # Lakebase changes (event cache, evidence_ids)
+    02_collect.py                # BoE / Fed / FRED -> bronze.documents_raw
+    02b_decision_memory.sql      # yesterday's decisions -> searchable memory
+    03_prepare.py                # clean, chunk, sync the index
+    04_create_index.py           # AI Search endpoint and index (run once)
+    05_prefetch_events.py        # event context cache before the session
+    06_evaluate.py               # recall, leak test, groundedness
+    07_grants_rag_app.sql        # permissions for the RAG app's service principal
+    eval_questions.json          # golden test set
+  app_rag/                       # Databricks App: MCP server with the RAG tools
+    app.py, retrieval.py, app.yaml, requirements.txt
+  agents/
+    vote_writer.py               # votes that cite their evidence (Part 7)
+```
+
+---
+
+## 3. What you need
+
+| Item | Notes |
+|---|---|
+| A Databricks account | The free **Databricks Free Edition** is enough for personal research and paper trading. |
+| The Databricks CLI | Version 0.250 or newer: `brew install databricks/tap/databricks` (macOS) or see the Databricks docs. |
+| Git and Python 3.11+ | Python only for `tools/build_dashboard.py`; everything else runs in Databricks. |
+| An IDE (optional) | I use PyCharm™ with the Databricks plugin; any editor works. |
+| API keys (optional) | Anthropic and/or OpenAI, only if you want Claude or GPT to vote. A FRED API key for the RAG layer. |
+
+Log the CLI in to your workspace once:
+
+```bash
+databricks auth login --host https://<your-workspace>.cloud.databricks.com
+databricks current-user me        # checks the login
+```
+
+---
+
+## 4. The one configuration file: `databricks.yml`
+
+Every setting you are expected to change is a **bundle variable** at the top of `databricks.yml`. Change the `default:` value, or pass it on the command line (`databricks bundle deploy --var="timeframe=4h"`), then deploy again.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `timeframe` | `1h` | Chart timeframe: `5m`, `15m`, `1h`, `4h` or `1d`. Change together with `desk_schedule` (section 8). |
+| `desk_schedule` | `30 0 9-17 ? * MON-FRI` | Quartz schedule of the desk job for that timeframe. |
+| `desk_schedule_tz` | `America/New_York` | Time zone of the schedule (keeps 14:30–22:00 UK through clock changes). |
+| `data_source` | `yahoo` | `yahoo` = free delayed Yahoo Finance data (demo); `custom` = your own feed in `_fetch_custom()`. |
+| `warehouse_id` | – (required) | Your SQL warehouse ID. The free account has one 2X-Small warehouse: **SQL Warehouses → your warehouse → Overview → ID**. |
+| `lakebase_catalog` | – (required) | The Unity Catalog catalog you registered for the Lakebase database. |
+| `lakebase_branch` | – (required) | `projects/<project-id>/branches/<branch-id>` from the Lakebase project. |
+| `lakebase_host` | – (required) | Host from the Lakebase project's **Connect** dialog. |
+| `lakebase_endpoint` | – (required) | `projects/<project-id>/branches/<branch-id>/endpoints/<endpoint-id>`. |
+| `postgres_database` | `databricks_postgres` | The Lakebase Postgres database. |
+| `agents` | Llama only | **Which AI models vote** (JSON). See section 7. |
+| `model_providers` | `claude` | External models to create: `claude`, `openai` or `claude,openai`. |
+| `claude_model` | `claude-sonnet-4-5` | Anthropic model ID for the `posaidon-claude` endpoint. Check Anthropic's current model list. |
+| `openai_model` | `gpt-5` | OpenAI model ID for the `posaidon-gpt` endpoint. Check OpenAI's current model list. |
+| `judge_endpoint` | Llama endpoint | Model used as the groundedness judge in the RAG evaluation. |
+| `apps` | `posaidon-desk-mcp,posaidon-rag-mcp` | Apps the morning job starts (free-account apps stop after 24 hours). |
+
+Two more places hold settings that a bundle variable cannot reach:
+
+| File | Setting |
+|---|---|
+| `app_desk/app.yaml` | `LAKEBASE_HOST`, `LAKEBASE_ENDPOINT`, `LAKEBASE_DATABASE` — copy them from the Lakebase **Connect** dialog. |
+| `strategies/*.yaml` | The trading rules themselves (EMAs, stop, target, trailing stop, session, spread). A change becomes a **new version**: increase `version`, register, backtest, then promote. |
+
+Tip: keep your own values out of Git by putting them in a target instead of the defaults:
+
+```yaml
+targets:
+  dev:
+    default: true
+    variables:
+      warehouse_id: 1234567890abcdef
+      lakebase_catalog: posaidon_lakebase
+      # ...
+```
+
+---
+
+## 5. Secrets
+
+Secrets live in one Databricks secret scope called `posaidon`. Create it once:
+
+```bash
+databricks secrets create-scope posaidon
+```
+
+| Secret | Needed for | Command |
+|---|---|---|
+| `anthropic_api_key` | Claude as a voter (optional) | `databricks secrets put-secret posaidon anthropic_api_key` |
+| `openai_api_key` | OpenAI GPT as a voter (optional) | `databricks secrets put-secret posaidon openai_api_key` |
+| `fred_api_key` | RAG: US economic data from FRED (free key at fred.stlouisfed.org) | `databricks secrets put-secret posaidon fred_api_key` |
+| `lakebase_dsn` | RAG: event prefetch into Lakebase | `databricks secrets put-secret posaidon lakebase_dsn` (a PostgreSQL connection string) |
+
+Keys are never written in code: the serving endpoints read them as `{{secrets/posaidon/<name>}}`.
+
+---
+
+## 6. Installation, step by step
+
+Do the steps in this order. Each step is small, and each one tells you whether the next can work.
+
+### Step 1 — Get the code and set your values
+
+```bash
+git clone https://github.com/dragomirdev/posaidon.git
+cd posaidon
+```
+
+Open `databricks.yml` and fill in `warehouse_id` (the Lakebase values come in step 4).
+
+### Step 2 — Deploy the bundle and check the network
+
+```bash
+databricks bundle validate
+databricks bundle deploy          # creates the jobs, the two apps and the dashboard
+databricks bundle run network_check
+```
+
+The free account can only reach a limited set of trusted internet addresses. `posaidon-network-check` tells you at once whether your data feed is reachable. Yahoo Finance worked in my free workspace in December 2026. If your feed is blocked, stop here.
+
+### Step 3 — Create the Delta tables
+
+Run `src/desk/01_lakehouse_tables.sql` in the SQL editor (or attach it to the SQL warehouse). It creates catalog `posaidon` with the schemas `bronze`, `silver`, `gold`, `config`, `history` and `research`.
+
+> On the free account you may need to create the catalog in **Catalog → +** first if `CREATE CATALOG` is not allowed for your user.
+
+### Step 4 — Create Lakebase and its tables
+
+1. **Compute → Lakebase → Create project** (the free account allows one project with scale-to-zero).
+2. Open the project's **Connect** dialog and note the host, the branch and the endpoint name.
+3. Register the project's database as a catalog in Unity Catalog (**Catalog → + → Create catalog → Lakebase**); note its name.
+4. Put the values into `databricks.yml` (`lakebase_*`) and `app_desk/app.yaml`.
+5. Run `src/desk/02_lakebase_tables.sql` in the Lakebase SQL editor (schema `trading_live`).
+
+### Step 5 — Synced tables and Unity Catalog tools
+
+Run once, in this order:
+
+1. `src/desk/03_synced_tables.py` (notebook) — creates `strategy_live` and `features_live` in Lakebase.
+2. `src/desk/04_uc_tools.sql` (SQL editor) — creates `get_live_strategy()` and `get_latest_features()`.
+
+### Step 6 — Deploy again and set the timeframe
+
+```bash
+databricks bundle deploy
+databricks bundle run switch_timeframe
+```
+
+The default is 1-hour bars with Yahoo Finance data, the lightest setting for the free account.
+
+### Step 7 — Register, backtest and promote a strategy
+
+```bash
+databricks bundle run strategy_register              # YAML -> config.strategy_config (draft)
+databricks bundle run strategy_backtest              # version 4 on 1-hour bars, 400 days
+```
+
+Look at the backtest in MLflow (**Experiments**) and on the dashboard's Research page. Only if you are satisfied, promote it yourself — this job is restricted to you on purpose:
+
+```bash
+databricks bundle run strategy_promote --params version=4,approver=<your-name>
+```
+
+### Step 8 — Choose the AI voters
+
+Keep the Llama default, or add Claude and/or OpenAI as described in section 7.
+
+### Step 9 — Connect the agents' tools (MCP)
+
+The voters can use three MCP servers: the two managed Unity Catalog function servers (for `get_live_strategy`, `get_latest_features`) and the desk app (`<app-url>/mcp`, for `get_open_position`, `get_risk_status`). With the default `"kind": "model"` voters, the tools are not needed: the decision cycle puts the candidate and the indicators into the prompt. MCP is only needed if you build a tool-using **agent** and give its endpoint name as the voter (section 7).
+
+### Step 10 — Run the desk in paper mode
+
+The job `posaidon-desk-cycle` now runs on its schedule (once per bar between 09:30 and 17:00 New York, which is 14:30–22:00 UK). It is in `paper` mode: orders are recorded, never sent. Let it run for several sessions and compare `research.backtest_trade` with `history.position` before you change anything.
+
+### Step 11 — Optional: the RAG layer and the dashboard
+
+See sections 10 and 11.
+
+---
+
+## 7. Choosing the AI voters: Llama, Claude, OpenAI
+
+The setting `agents` in `databricks.yml` decides **who votes**. Every voter gets the same question with the same market context and answers BUY, SELL or HOLD with a confidence and a one-line reason. The desk trades only when **every** voter agrees with the rule engine's candidate and the average confidence is at least 0.6; one HOLD or one opposite vote means no trade, and the risk service still has the final word.
+
+**Default — Llama only (free, Databricks-hosted):**
+
+```yaml
+agents:
+  default: '{"llama_judgement": {"endpoint": "databricks-meta-llama-3-3-70b-instruct", "kind": "model"}}'
+```
+
+**Three parties — Llama, Claude and OpenAI:**
+
+1. Store your keys: `anthropic_api_key` and `openai_api_key` in scope `posaidon` (section 5).
+2. Set `model_providers` to `claude,openai` (optionally change `claude_model` / `openai_model`).
+3. Deploy, then create the endpoints once:
+   ```bash
+   databricks bundle deploy
+   databricks bundle run model_endpoints     # creates posaidon-claude and posaidon-gpt and tests each
+   ```
+4. Set `agents` and deploy again:
+   ```yaml
+   agents:
+     default: >-
+       {"llama_judgement":  {"endpoint": "databricks-meta-llama-3-3-70b-instruct", "kind": "model"},
+        "claude_judgement": {"endpoint": "posaidon-claude", "kind": "model"},
+        "gpt_judgement":    {"endpoint": "posaidon-gpt",    "kind": "model"}}
+   ```
+
+Other presets:
+
+| Voters | `agents` value |
+|---|---|
+| Claude only | `{"claude_judgement": {"endpoint": "posaidon-claude", "kind": "model"}}` |
+| OpenAI only | `{"gpt_judgement": {"endpoint": "posaidon-gpt", "kind": "model"}}` |
+| Claude + OpenAI | `{"claude_judgement": {"endpoint": "posaidon-claude", "kind": "model"}, "gpt_judgement": {"endpoint": "posaidon-gpt", "kind": "model"}}` |
+| Your own agent with tools | `{"my_agent": "my-agent-endpoint-name"}` (a plain string = an agent endpoint) |
+
+| | Llama (default) | Claude | OpenAI GPT |
+|---|---|---|---|
+| Served by | Databricks Foundation Model APIs | Your Anthropic key, via a Databricks external model endpoint | Your OpenAI key, via a Databricks external model endpoint |
+| Cost | Included in the free account, within its rate limit | Billed by Anthropic per token | Billed by OpenAI per token |
+| Endpoint | `databricks-meta-llama-3-3-70b-instruct` | `posaidon-claude` | `posaidon-gpt` |
+
+Notes for the free account: the Databricks-hosted Claude and GPT models are **not available** on Free Edition, which is why Claude and OpenAI go through external model endpoints on your own keys. Check on the **Serving** page that your workspace allows external models. Other hosted models you can try as a voter (if listed under **Serving**): `databricks-gpt-oss-120b`, `databricks-llama-4-maverick`. Three voters mean three calls per decision, so the free rate limit (about 2,400 queries an hour for Llama) is reached sooner.
+
+---
+
+## 8. Changing the chart timeframe
+
+Change `timeframe` **and** `desk_schedule` together, deploy, and run the switch job:
+
+| `timeframe` | `desk_schedule` | `desk_schedule_tz` | Runs per weekday |
+|---|---|---|---|
+| `5m` | `30 0/5 9-17 ? * MON-FRI` | `America/New_York` | 108 |
+| `15m` | `30 0/15 9-17 ? * MON-FRI` | `America/New_York` | 36 |
+| `1h` (default) | `30 0 9-17 ? * MON-FRI` | `America/New_York` | 9 |
+| `4h` | `30 0 0/4 ? * MON-FRI` | `UTC` | 6 |
+| `1d` | `30 5 17 ? * MON-FRI` | `America/New_York` | 1 |
+
+```bash
+databricks bundle deploy
+databricks bundle run switch_timeframe
+```
+
+Each timeframe has its own Silver and Gold tables (`silver.fx_bars_1h`, `gold.features_1h`, …), and each strategy version is tied to one timeframe — register and backtest a version for the new timeframe before promoting it. On the free account, start on `1h`; the 5-minute desk is the biggest draw on the fair-usage quota.
+
+---
+
+## 9. Market data: Yahoo Finance or your own feed
+
+`src/desk/10_bars_ingest.py` is the only file that knows the data provider.
+
+- **`data_source: yahoo`** (default): ticker `GBPUSD=X` through the `yfinance` package. Free, delayed and unofficial — fine for a demo and paper trading, **not** for real money. Yahoo keeps about 60 days of 5- and 15-minute bars and about 730 days of hourly bars; 4-hour bars are built from hourly bars.
+- **`data_source: custom`**: put your provider's API call into `_fetch_custom()`. It must return a list of dicts with `bar_ts` (ISO 8601 UTC), `open`, `high`, `low`, `close`, `volume`. Store any API key in the `posaidon` secret scope and read it with `dbutils.secrets.get`. Run `posaidon-network-check` with your provider's address first.
+
+---
+
+## 10. The RAG layer (Part 7)
+
+Optional, but it gives the voters something to disagree about: what central banks and economic data said **before** the decision.
+
+1. Run `src/rag/01_tables.sql` (SQL editor) and `src/rag/01b_lakebase_rag.sql` (Lakebase).
+2. Add the secrets `fred_api_key` and `lakebase_dsn` (section 5). Check the feed URLs in `02_collect.py` for your region.
+3. Run `src/rag/02_collect.py` and `src/rag/03_prepare.py` once by hand, then `src/rag/04_create_index.py` once (one AI Search endpoint with one unit — the free-account limit).
+4. Grant the RAG app's service principal read access with `src/rag/07_grants_rag_app.sql` (replace the principal name with the one shown on the app's page).
+5. The jobs `posaidon-rag-ingest` (every 15 minutes on weekdays), `posaidon-rag-prefetch` (14:25 UK) and `posaidon-rag-nightly` (decision memory, re-index, evaluation) then run on their own.
+
+The rule that matters: every search passes the decision's `as_of` time, and only passages published at or before it are returned. `06_evaluate.py` runs a leak test every night; a single leak fails the job.
+
+On the free account, `posaidon-rag-ingest` every 15 minutes uses quota; pause it in **Jobs** if you only need the desk, or change its schedule to hourly.
+
+---
+
+## 11. The dashboard and the replay (Part 8)
+
+The bundle deploys the AI/BI dashboard **Posaidon desk** with three pages:
+
+| Page | Shows | Tables |
+|---|---|---|
+| Desk | Trades, result, decisions per session, exit reasons, risk checks | `history.position`, `history.decision_cycle`, `history.risk_check` |
+| Agents | Votes per model, confidence, share right after 4 hours, agreement with the rule engine, reasons | `history.agent_vote`, `research.decision_outcome` |
+| Research | Net pips and win rate per strategy version, backtest runs | `research.backtest_run`, `config.strategy_config` |
+
+Open it under **Dashboards → Posaidon desk** and **Publish** it. To change a query or a widget, edit `tools/build_dashboard.py`, then:
+
+```bash
+python tools/build_dashboard.py
+databricks bundle deploy
+```
+
+**Filling it before the first session:** import `src/desk/60_replay_agents.py` as a notebook and run it on serverless compute. It loads 30 days of hourly GBP/USD bars from Yahoo, builds EMA 5/8/13 candidates, asks every voter in its `agents` widget, and writes decisions, votes and outcomes marked `replay-…`. It calls the models one at a time with a 1.6-second pause (parallel calls hang on serverless, and a tight loop hits the rate limit); about 8 minutes per voter. Its last cell (commented out) deletes the replay rows.
+
+---
+
+## 12. Running on the free Databricks account
+
+| Area | Limit on Free Edition (December 2026) | How Posaidon fits |
+|---|---|---|
+| Compute | Serverless only; fair-usage quota; at most 5 concurrent job tasks | Jobs run only around the session; the desk job has `max_concurrent_runs: 1`. If the quota is exceeded, compute stops for the day — data is kept. |
+| SQL warehouse | One, 2X-Small | Used by the SQL tasks, the dashboard and the apps. |
+| Lakebase | One project, scale-to-zero; the older database instances are not available | The code uses the Lakebase **projects** API. |
+| Synced tables | Not continuous | Refreshed on demand: `strategy_live` on promotion and each morning, `features_live` after each bar. |
+| Apps | Up to 3; each stops 24 hours after it starts | The morning job (`posaidon-desk-morning`) starts both apps before the session. |
+| Model Serving | Limited endpoints, no GPUs; hosted Claude/GPT blocked | Llama by default; Claude/OpenAI via external endpoints on your keys. |
+| Internet | Only trusted addresses | Run `posaidon-network-check` first; Yahoo Finance worked. |
+| AI Search | One endpoint, one unit | Exactly what the RAG layer uses. |
+| Use | Non-commercial | Personal research and paper trading only. |
+
+Ways to save quota: stay on `1h` bars, pause `posaidon-rag-ingest`, keep one voter, and run the replay notebook only once.
+
+---
+
+## 13. Daily operation
+
+| Time (UK) | What runs |
+|---|---|
+| 14:00 | `posaidon-desk-morning`: starts the apps, syncs `strategy_live` |
+| 14:25 | `posaidon-rag-prefetch`: event context for the session (RAG) |
+| 14:30–22:00 | `posaidon-desk-cycle`: once per bar — bars, features, sync, decision |
+| after 22:00 | `posaidon-desk-nightly`: register copied to Delta, outcomes computed |
+| 23:30 | `posaidon-rag-nightly`: decision memory, re-index, evaluation |
+| next morning | Open the **Posaidon desk** dashboard |
+
+Human-only actions: promoting a strategy version (`posaidon-strategy-promote`) and any change to the rules. Nothing goes live without you.
+
+---
+
+## 14. Troubleshooting
+
+| Symptom | Likely cause and fix |
+|---|---|
+| `NotImplementedError: Connect your market data provider` | `data_source` is `custom` but `_fetch_custom()` is empty. Set `data_source: yahoo` or fill it in. |
+| Yahoo returns no data | Address blocked in your workspace (run `network_check`), or the timeframe asks for more history than Yahoo keeps. |
+| Agent calls hang | Calls from worker threads hang on serverless; the code calls models one at a time. Check the rate limit on the **Serving** page. |
+| `posaidon-claude` / `posaidon-gpt` fails its test | Wrong key in the secret scope, wrong model ID, or external models are not allowed in your workspace. |
+| App stopped | Free-account apps stop after 24 hours; run `databricks bundle run desk_morning` or start the app on its page. |
+| Dashboard says "No data" | Normal before the first sessions; run the replay notebook (section 11). Trade widgets fill only after real paper trades. |
+| `Cannot cast NaN to DECIMAL` | Write with explicit schemas (as the replay notebook does); ANSI mode does not allow NaN in DECIMAL columns. |
+| `CREATE CATALOG` not permitted | Create the catalog `posaidon` in the Catalog UI first, then run the SQL. |
+
+---
+
+## 15. Disclaimer and trademarks
+
+**Demo purposes only.** Everything in this repository, the architecture, the code and every number and diagram, is a demonstration built for a paper-trading account. It is not financial advice, investment advice or a recommendation to buy or sell anything. I am not a financial adviser, and I take no responsibility in any shape or form for any decision, trade, investment or loss made by anyone on the basis of this code. Trading foreign exchange carries a high level of risk and you can lose more than you put in; test any system on a paper account first, and speak to a qualified adviser before you risk real money. The software is provided "as is", without warranty of any kind.
+
+Databricks™, Delta Lake, Lakebase, Lakeflow, Unity Catalog, AI/BI, AI Search and MLflow are trademarks of Databricks, Inc. Claude® is a trademark of Anthropic. OpenAI and GPT are trademarks of OpenAI. Llama is a trademark of Meta Platforms, Inc. Yahoo Finance is a trademark of Yahoo. PyCharm™ is a trademark of JetBrains s.r.o. PostgreSQL is a trademark of the PostgreSQL Community Association.
+
+---
+
+*Dragomir Kovacevic, BSc, MSc – Solution Architect, London.*
