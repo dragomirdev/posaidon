@@ -1,0 +1,1447 @@
+{
+  "datasets": [
+    {
+      "name": "ds_positions",
+      "displayName": "Trades",
+      "queryLines": [
+        "SELECT position_id, trade_date, side, units, entry_price, exit_price, exit_reason,\n",
+        "       pnl, status, opened_at, closed_at,\n",
+        "       CAST(CASE side WHEN 'BUY'  THEN (exit_price - entry_price) * 10000\n",
+        "                      WHEN 'SELL' THEN (entry_price - exit_price) * 10000 END AS DECIMAL(10,1)) AS pips,\n",
+        "       CASE WHEN pnl > 0 THEN 1 ELSE 0 END AS is_win\n",
+        "FROM posaidon.history.position\n",
+        "WHERE trade_date >= date_sub(current_date(), 30)\n",
+        "ORDER BY opened_at DESC\n"
+      ]
+    },
+    {
+      "name": "ds_daily_pnl",
+      "displayName": "Daily result",
+      "queryLines": [
+        "SELECT trade_date, day_pnl,\n",
+        "       SUM(day_pnl) OVER (ORDER BY trade_date) AS cumulative_pnl\n",
+        "FROM (SELECT trade_date, SUM(pnl) AS day_pnl\n",
+        "      FROM posaidon.history.position\n",
+        "      WHERE status = 'closed' AND trade_date >= date_sub(current_date(), 90)\n",
+        "      GROUP BY trade_date)\n",
+        "ORDER BY trade_date\n"
+      ]
+    },
+    {
+      "name": "ds_decisions",
+      "displayName": "Decisions",
+      "queryLines": [
+        "SELECT d.cycle_id, d.session_date, d.bar_ts, d.strategy_version,\n",
+        "       coalesce(d.candidate_side, 'none') AS candidate,\n",
+        "       d.final_decision, r.limit_level, r.approved, r.veto_reason\n",
+        "FROM posaidon.history.decision_cycle d\n",
+        "LEFT JOIN posaidon.history.risk_check r USING (cycle_id)\n",
+        "WHERE d.trade_date >= date_sub(current_date(), 30)\n",
+        "ORDER BY d.bar_ts DESC\n"
+      ]
+    },
+    {
+      "name": "ds_votes",
+      "displayName": "Agent votes",
+      "queryLines": [
+        "SELECT v.cycle_id, d.session_date, d.bar_ts, v.agent_name, v.model_version,\n",
+        "       d.candidate_side, v.vote, v.confidence, v.reason, d.final_decision,\n",
+        "       CASE WHEN v.vote = d.candidate_side THEN 1 ELSE 0 END AS agrees\n",
+        "FROM posaidon.history.agent_vote v\n",
+        "JOIN posaidon.history.decision_cycle d USING (cycle_id)\n",
+        "WHERE v.trade_date >= date_sub(current_date(), 30)\n",
+        "ORDER BY d.bar_ts DESC, v.agent_name\n"
+      ]
+    },
+    {
+      "name": "ds_agent_accuracy",
+      "displayName": "Agent accuracy",
+      "queryLines": [
+        "SELECT v.agent_name, v.vote, o.move_4h_pips,\n",
+        "       CASE WHEN v.vote = 'BUY'  AND o.move_4h_pips > 0 THEN 1\n",
+        "            WHEN v.vote = 'SELL' AND o.move_4h_pips < 0 THEN 1\n",
+        "            WHEN v.vote = 'HOLD' AND abs(o.move_4h_pips) <= 10 THEN 1\n",
+        "            ELSE 0 END AS was_right\n",
+        "FROM posaidon.history.agent_vote v\n",
+        "JOIN posaidon.research.decision_outcome o USING (cycle_id)\n",
+        "WHERE v.trade_date >= date_sub(current_date(), 90) AND o.move_4h_pips IS NOT NULL\n"
+      ]
+    },
+    {
+      "name": "ds_backtests",
+      "displayName": "Backtests",
+      "queryLines": [
+        "SELECT b.run_id, b.strategy_id, CAST(b.version AS STRING) AS version, s.status,\n",
+        "       b.period_start, b.period_end, b.net_pips, b.max_drawdown, b.win_rate, b.trades\n",
+        "FROM posaidon.research.backtest_run b\n",
+        "LEFT JOIN posaidon.config.strategy_config s\n",
+        "  ON s.strategy_id = b.strategy_id AND s.version = b.version\n",
+        "ORDER BY b.period_end DESC\n"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "desk",
+      "displayName": "Desk",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "desk_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## \ud83d\udfe6 Posaidon desk \u00b7 paper trading, updated each evening after the register copy"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "desk_results",
+            "multilineTextboxSpec": {
+              "lines": [
+                "### \ud83d\udcca Results \u00b7 last 30 days"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_trades",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_positions",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "count(position_id)",
+                      "expression": "COUNT(`position_id`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "count(position_id)",
+                  "displayName": "Trades"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Trades"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_pnl",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_positions",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "sum(pnl)",
+                      "expression": "SUM(`pnl`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(pnl)",
+                  "displayName": "Net result (account currency)",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Net result (account currency)"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_winrate",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_positions",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "avg(is_win)",
+                      "expression": "AVG(`is_win`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(is_win)",
+                  "displayName": "Win rate",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Win rate"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "cum_pnl",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_daily_pnl",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "trade_date",
+                      "expression": "`trade_date`"
+                    },
+                    {
+                      "name": "sum(cumulative_pnl)",
+                      "expression": "SUM(`cumulative_pnl`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "trade_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Day"
+                },
+                "y": {
+                  "fieldName": "sum(cumulative_pnl)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Cumulative result"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Cumulative result, last 90 days"
+              },
+              "mark": {
+                "colors": [
+                  "#2563EB"
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "desk_activity",
+            "multilineTextboxSpec": {
+              "lines": [
+                "### \ud83e\udded Activity \u00b7 what the desk decided and how trades ended"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "decisions_by_day",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_decisions",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "session_date",
+                      "expression": "`session_date`"
+                    },
+                    {
+                      "name": "final_decision",
+                      "expression": "`final_decision`"
+                    },
+                    {
+                      "name": "count(cycle_id)",
+                      "expression": "COUNT(`cycle_id`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "session_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Session"
+                },
+                "y": {
+                  "fieldName": "count(cycle_id)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Decisions"
+                },
+                "color": {
+                  "fieldName": "final_decision",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "final decision"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Decisions per session"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "exit_reasons",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_positions",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "exit_reason",
+                      "expression": "`exit_reason`"
+                    },
+                    {
+                      "name": "exit_reason",
+                      "expression": "`exit_reason`"
+                    },
+                    {
+                      "name": "count(position_id)",
+                      "expression": "COUNT(`position_id`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "exit_reason",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Exit reason"
+                },
+                "y": {
+                  "fieldName": "count(position_id)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Trades"
+                },
+                "color": {
+                  "fieldName": "exit_reason",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "exit reason"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "How trades ended"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 11,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "desk_detail",
+            "multilineTextboxSpec": {
+              "lines": [
+                "### \ud83d\udccb Trades and risk checks"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 16,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "recent_trades",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_positions",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "opened_at",
+                      "expression": "`opened_at`"
+                    },
+                    {
+                      "name": "side",
+                      "expression": "`side`"
+                    },
+                    {
+                      "name": "units",
+                      "expression": "`units`"
+                    },
+                    {
+                      "name": "entry_price",
+                      "expression": "`entry_price`"
+                    },
+                    {
+                      "name": "exit_price",
+                      "expression": "`exit_price`"
+                    },
+                    {
+                      "name": "pips",
+                      "expression": "`pips`"
+                    },
+                    {
+                      "name": "pnl",
+                      "expression": "`pnl`"
+                    },
+                    {
+                      "name": "exit_reason",
+                      "expression": "`exit_reason`"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "opened_at",
+                    "displayName": "Opened (UTC)"
+                  },
+                  {
+                    "fieldName": "side",
+                    "displayName": "Side"
+                  },
+                  {
+                    "fieldName": "units",
+                    "displayName": "Units"
+                  },
+                  {
+                    "fieldName": "entry_price",
+                    "displayName": "Entry"
+                  },
+                  {
+                    "fieldName": "exit_price",
+                    "displayName": "Exit"
+                  },
+                  {
+                    "fieldName": "pips",
+                    "displayName": "Pips"
+                  },
+                  {
+                    "fieldName": "pnl",
+                    "displayName": "Result"
+                  },
+                  {
+                    "fieldName": "exit_reason",
+                    "displayName": "Exit reason"
+                  },
+                  {
+                    "fieldName": "status",
+                    "displayName": "Status"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Trades"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "risk_log",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_decisions",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "bar_ts",
+                      "expression": "`bar_ts`"
+                    },
+                    {
+                      "name": "strategy_version",
+                      "expression": "`strategy_version`"
+                    },
+                    {
+                      "name": "candidate",
+                      "expression": "`candidate`"
+                    },
+                    {
+                      "name": "final_decision",
+                      "expression": "`final_decision`"
+                    },
+                    {
+                      "name": "limit_level",
+                      "expression": "`limit_level`"
+                    },
+                    {
+                      "name": "approved",
+                      "expression": "`approved`"
+                    },
+                    {
+                      "name": "veto_reason",
+                      "expression": "`veto_reason`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "bar_ts",
+                    "displayName": "Bar (UTC)"
+                  },
+                  {
+                    "fieldName": "strategy_version",
+                    "displayName": "Version"
+                  },
+                  {
+                    "fieldName": "candidate",
+                    "displayName": "Candidate"
+                  },
+                  {
+                    "fieldName": "final_decision",
+                    "displayName": "Decision"
+                  },
+                  {
+                    "fieldName": "limit_level",
+                    "displayName": "Loss level"
+                  },
+                  {
+                    "fieldName": "approved",
+                    "displayName": "Risk approved"
+                  },
+                  {
+                    "fieldName": "veto_reason",
+                    "displayName": "Veto reason"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Decisions and risk checks"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 23,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "agents",
+      "displayName": "Agents",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "agents_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## \ud83d\udfea Agents \u00b7 how each model votes and how often it was right about the 4-hour move"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "agents_votes",
+            "multilineTextboxSpec": {
+              "lines": [
+                "### \ud83d\uddf3\ufe0f How they vote"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "votes_by_agent",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_votes",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "agent_name",
+                      "expression": "`agent_name`"
+                    },
+                    {
+                      "name": "vote",
+                      "expression": "`vote`"
+                    },
+                    {
+                      "name": "count(cycle_id)",
+                      "expression": "COUNT(`cycle_id`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "agent_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Agent"
+                },
+                "y": {
+                  "fieldName": "count(cycle_id)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Votes"
+                },
+                "color": {
+                  "fieldName": "vote",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "vote"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Votes by agent, last 30 days"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "confidence",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_votes",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "agent_name",
+                      "expression": "`agent_name`"
+                    },
+                    {
+                      "name": "avg(confidence)",
+                      "expression": "AVG(`confidence`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "agent_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Agent"
+                },
+                "y": {
+                  "fieldName": "avg(confidence)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Confidence"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Average confidence"
+              },
+              "mark": {
+                "colors": [
+                  "#8B5CF6"
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "agents_right",
+            "multilineTextboxSpec": {
+              "lines": [
+                "### \ud83c\udfaf How often they are right"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "agent_accuracy",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_agent_accuracy",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "agent_name",
+                      "expression": "`agent_name`"
+                    },
+                    {
+                      "name": "avg(was_right)",
+                      "expression": "AVG(`was_right`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "agent_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Agent"
+                },
+                "y": {
+                  "fieldName": "avg(was_right)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Right"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Share of votes that were right, last 90 days"
+              },
+              "mark": {
+                "colors": [
+                  "#10B981"
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "agreement",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_votes",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "agent_name",
+                      "expression": "`agent_name`"
+                    },
+                    {
+                      "name": "avg(agrees)",
+                      "expression": "AVG(`agrees`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "agent_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Agent"
+                },
+                "y": {
+                  "fieldName": "avg(agrees)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Agreed"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "How often each agent agreed with the rule engine"
+              },
+              "mark": {
+                "colors": [
+                  "#06B6D4"
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 8,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "agents_reasons",
+            "multilineTextboxSpec": {
+              "lines": [
+                "### \ud83d\udcac Votes and reasons"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 13,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "recent_votes",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_votes",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "bar_ts",
+                      "expression": "`bar_ts`"
+                    },
+                    {
+                      "name": "agent_name",
+                      "expression": "`agent_name`"
+                    },
+                    {
+                      "name": "model_version",
+                      "expression": "`model_version`"
+                    },
+                    {
+                      "name": "candidate_side",
+                      "expression": "`candidate_side`"
+                    },
+                    {
+                      "name": "vote",
+                      "expression": "`vote`"
+                    },
+                    {
+                      "name": "confidence",
+                      "expression": "`confidence`"
+                    },
+                    {
+                      "name": "reason",
+                      "expression": "`reason`"
+                    },
+                    {
+                      "name": "final_decision",
+                      "expression": "`final_decision`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "bar_ts",
+                    "displayName": "Bar (UTC)"
+                  },
+                  {
+                    "fieldName": "agent_name",
+                    "displayName": "Agent"
+                  },
+                  {
+                    "fieldName": "model_version",
+                    "displayName": "Model endpoint"
+                  },
+                  {
+                    "fieldName": "candidate_side",
+                    "displayName": "Candidate"
+                  },
+                  {
+                    "fieldName": "vote",
+                    "displayName": "Vote"
+                  },
+                  {
+                    "fieldName": "confidence",
+                    "displayName": "Confidence"
+                  },
+                  {
+                    "fieldName": "reason",
+                    "displayName": "Reason"
+                  },
+                  {
+                    "fieldName": "final_decision",
+                    "displayName": "Decision"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Votes and reasons"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 14,
+            "width": 12,
+            "height": 8
+          }
+        }
+      ]
+    },
+    {
+      "name": "research",
+      "displayName": "Research",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "research_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## \ud83d\udfe7 Research \u00b7 backtests of every strategy version"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "research_results",
+            "multilineTextboxSpec": {
+              "lines": [
+                "### \ud83d\udcc8 Results by version"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "bt_net",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_backtests",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "version",
+                      "expression": "`version`"
+                    },
+                    {
+                      "name": "sum(net_pips)",
+                      "expression": "SUM(`net_pips`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "version",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Version"
+                },
+                "y": {
+                  "fieldName": "sum(net_pips)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Net pips"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Net pips by version"
+              },
+              "mark": {
+                "colors": [
+                  "#F59E0B"
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "bt_winrate",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_backtests",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "version",
+                      "expression": "`version`"
+                    },
+                    {
+                      "name": "avg(win_rate)",
+                      "expression": "AVG(`win_rate`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "version",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Version"
+                },
+                "y": {
+                  "fieldName": "avg(win_rate)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Win rate"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Win rate by version"
+              },
+              "mark": {
+                "colors": [
+                  "#EC4899"
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "research_runs",
+            "multilineTextboxSpec": {
+              "lines": [
+                "### \ud83e\uddea Backtest runs"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "bt_runs",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_backtests",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "period_end",
+                      "expression": "`period_end`"
+                    },
+                    {
+                      "name": "strategy_id",
+                      "expression": "`strategy_id`"
+                    },
+                    {
+                      "name": "version",
+                      "expression": "`version`"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    },
+                    {
+                      "name": "trades",
+                      "expression": "`trades`"
+                    },
+                    {
+                      "name": "net_pips",
+                      "expression": "`net_pips`"
+                    },
+                    {
+                      "name": "max_drawdown",
+                      "expression": "`max_drawdown`"
+                    },
+                    {
+                      "name": "win_rate",
+                      "expression": "`win_rate`"
+                    },
+                    {
+                      "name": "run_id",
+                      "expression": "`run_id`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "period_end",
+                    "displayName": "Tested to"
+                  },
+                  {
+                    "fieldName": "strategy_id",
+                    "displayName": "Strategy"
+                  },
+                  {
+                    "fieldName": "version",
+                    "displayName": "Version"
+                  },
+                  {
+                    "fieldName": "status",
+                    "displayName": "Status"
+                  },
+                  {
+                    "fieldName": "trades",
+                    "displayName": "Trades"
+                  },
+                  {
+                    "fieldName": "net_pips",
+                    "displayName": "Net pips"
+                  },
+                  {
+                    "fieldName": "max_drawdown",
+                    "displayName": "Max drawdown (pips)"
+                  },
+                  {
+                    "fieldName": "win_rate",
+                    "displayName": "Win rate"
+                  },
+                  {
+                    "fieldName": "run_id",
+                    "displayName": "MLflow run"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Backtest runs"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 12,
+            "height": 7
+          }
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {
+        "light": "#EEF4FF",
+        "dark": "#0F1B2D"
+      },
+      "widgetBackgroundColor": {
+        "light": "#FFFFFF",
+        "dark": "#14233A"
+      },
+      "widgetBorderColor": {
+        "light": "#BFD3F7",
+        "dark": "#2A3F63"
+      },
+      "fontColor": {
+        "light": "#0F2A5C",
+        "dark": "#E8EEF8"
+      },
+      "selectionColor": {
+        "light": "#2563EB",
+        "dark": "#8AB4FF"
+      },
+      "visualizationColors": [
+        "#2563EB",
+        "#F97316",
+        "#10B981",
+        "#EF4444",
+        "#8B5CF6",
+        "#06B6D4",
+        "#F59E0B",
+        "#EC4899",
+        "#84CC16",
+        "#64748B"
+      ],
+      "widgetHeaderAlignment": "LEFT",
+      "visualizationColorMappings": [
+        {
+          "value": "BUY",
+          "color": "#10B981"
+        },
+        {
+          "value": "SELL",
+          "color": "#EF4444"
+        },
+        {
+          "value": "HOLD",
+          "color": "#94A3B8"
+        },
+        {
+          "value": "target",
+          "color": "#10B981"
+        },
+        {
+          "value": "stop",
+          "color": "#EF4444"
+        },
+        {
+          "value": "end_of_session",
+          "color": "#F59E0B"
+        },
+        {
+          "value": "live",
+          "color": "#10B981"
+        },
+        {
+          "value": "backtested",
+          "color": "#2563EB"
+        },
+        {
+          "value": "draft",
+          "color": "#94A3B8"
+        },
+        {
+          "value": "retired",
+          "color": "#64748B"
+        }
+      ]
+    }
+  }
+}
