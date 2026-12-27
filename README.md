@@ -51,7 +51,7 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 
 ### 1.1 One decision, step by step
 
-Every bar of the chosen timeframe (once an hour by default, between 14:30 and 22:00 UK), the job `posaidon-desk-cycle` runs the four steps of the **decision service** on the right of the diagram.
+Every bar of the chosen timeframe (once an hour by default, between 14:30 and 22:00 UK), the job `posaidon-desk-cycle` runs the four steps of the **decision service** at the bottom of the diagram, below RAG serving.
 
 #### Step 1 — the rule engine (plain code, no AI)
 
