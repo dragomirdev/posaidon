@@ -78,8 +78,8 @@
 <rect x="750" y="335" width="250" height="140" rx="14" fill="#E6F4F2" stroke="#0F766E" stroke-width="2"/>
 <text x="766" y="364" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Decision history</text>
 <text x="766" y="387" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#0F766E" text-anchor="start">history.*</text>
-<text x="766" y="413" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Register from Lakebase,</text>
-<text x="766" y="434" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">partitioned by trade date</text>
+<text x="766" y="413" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Lakebase register, copied 22:00;</text>
+<text x="766" y="434" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">overnight → RAG memory ↑</text>
 <rect x="1020" y="335" width="280" height="140" rx="14" fill="#F1ECFB" stroke="#6D28D9" stroke-width="2"/>
 <text x="1036" y="364" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Learning lab · overnight</text>
 <text x="1036" y="387" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#6D28D9" text-anchor="start">research.* + MLflow + Jobs</text>
@@ -121,6 +121,8 @@
 <rect x="1038" y="801" width="246" height="68" rx="10" fill="#FFFFFF" stroke="#336791" stroke-width="1.2"/>
 <text x="1052" y="828" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="15" font-weight="700" fill="#336791" text-anchor="start">position · session_day</text>
 <text x="1052" y="851" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.2" font-weight="400" fill="#5B6475" text-anchor="start">open trades, daily P&amp;L</text>
+<rect x="812" y="318" width="16" height="9" fill="#FBFCFD"/>
+<path d="M820,334 V314" fill="none" stroke="#0E7490" stroke-width="2.5" stroke-dasharray="4 3" marker-end="url(#ahc)"/>
 <path d="M690,475 V635" fill="none" stroke="#336791" stroke-width="2.5" marker-end="url(#ahp)"/>
 <path d="M1195,310 V322 H732 V737 H728" fill="none" stroke="#336791" stroke-width="2.5" marker-end="url(#ahp)"/>
 <text x="680" y="520" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="600" fill="#336791" text-anchor="end">synced tables</text>
@@ -132,9 +134,9 @@
 <rect x="420" y="993" width="280" height="140" rx="14" fill="#E6F6FA" stroke="#0E7490" stroke-width="2"/>
 <text x="436" y="1022" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Nightly memory &amp; checks</text>
 <text x="436" y="1045" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#0E7490" text-anchor="start">Lakeflow jobs</text>
-<text x="436" y="1071" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">yesterday's decisions →</text>
-<text x="436" y="1092" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">documents_raw; recall,</text>
-<text x="436" y="1113" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">groundedness, leak test</text>
+<text x="436" y="1071" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">history.* decisions + outcomes →</text>
+<text x="436" y="1092" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">documents_raw (RAG memory);</text>
+<text x="436" y="1113" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">recall, groundedness, leak test</text>
 <rect x="720" y="993" width="280" height="140" rx="14" fill="#E6F6FA" stroke="#0E7490" stroke-width="2"/>
 <text x="736" y="1022" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">AI Search index</text>
 <text x="736" y="1045" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#0E7490" text-anchor="start">Delta Sync · one unit</text>
@@ -213,7 +215,7 @@
 <text x="364" y="1741" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">bar → features → vote → risk → record</text>
 <rect x="730" y="1699" width="276" height="52" rx="10" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5"/>
 <text x="744" y="1721" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="15" font-weight="700" fill="#0F766E" text-anchor="start">22:00</text>
-<text x="744" y="1741" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">register copied to Delta</text>
+<text x="744" y="1741" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">register → Delta → RAG memory</text>
 <rect x="1020" y="1699" width="276" height="52" rx="10" fill="#FFFFFF" stroke="#6D28D9" stroke-width="1.5"/>
 <text x="1034" y="1721" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="15" font-weight="700" fill="#6D28D9" text-anchor="start">Overnight</text>
 <text x="1034" y="1741" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">backtests · RAG memory · leak test</text>
