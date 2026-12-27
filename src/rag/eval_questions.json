@@ -1,0 +1,9 @@
+[
+  {
+    "question_id": "boe-2026-11-hold",
+    "question": "Did the Bank of England signal further rate cuts?",
+    "as_of": "2026-11-06T13:00:00Z",
+    "currency": "GBP",
+    "expected_doc_ids": ["<doc_id of the BoE statement>"]
+  }
+]
