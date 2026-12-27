@@ -84,8 +84,8 @@ variables:
     description: Chat model endpoint used as the groundedness judge in the RAG evaluation (Part 7)
     default: databricks-meta-llama-3-3-70b-instruct
   apps:
-    description: Apps to start each morning (the free account allows 3 apps; each stops after 24 hours)
-    default: posaidon-desk-mcp,posaidon-rag-mcp
+    description: Apps to start each morning (the free account allows 3 apps - these three; each stops after 24 hours)
+    default: posaidon-desk-mcp,posaidon-rag-mcp,posaidon-risk
 
 targets:
   dev:
@@ -151,7 +151,7 @@ resources:
               agents: ${var.agents}
               mode: paper
               units: "10000"
-              equity_usd: "1000"
+              risk_app: posaidon-risk            # the independent risk service app
               lakebase_host: ${var.lakebase_host}
               lakebase_endpoint: ${var.lakebase_endpoint}
               timeframe: ${var.timeframe}
@@ -289,6 +289,12 @@ resources:
               judge_endpoint: "${var.judge_endpoint}"
 
   apps:
+    # ---- The independent risk service: its own app, its own service principal
+    # and Lakebase role (posaidon_risk). The only writer of risk_check.
+    risk:
+      name: posaidon-risk
+      source_code_path: ./app_risk       # app.py, risk_service.py, lakebase.py, app.yaml
+
     desk_mcp:
       name: posaidon-desk-mcp
       source_code_path: ./app_desk       # app.py, app.yaml, requirements.txt and a copy of lakebase.py

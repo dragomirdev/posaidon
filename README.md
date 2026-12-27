@@ -17,7 +17,7 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 
 ## Contents
 
-1. [How it works](#1-how-it-works) — including [one decision, step by step](#11-one-decision-step-by-step)
+1. [How it works](#1-how-it-works) — including [one decision, step by step](#11-one-decision-step-by-step) and [the independent risk service](#12-the-independent-risk-service)
 2. [Repository layout](#2-repository-layout)
 3. [What you need](#3-what-you-need)
 4. [The one configuration file: `databricks.yml`](#4-the-one-configuration-file-databricksyml)
@@ -111,8 +111,46 @@ To create an agent voter: build an agent in the Databricks workspace (for exampl
 #### Steps 3 and 4 — decision desk and record
 
 - **Decision desk:** trades only if every voter answered, every vote agrees with the candidate's side, and the average confidence is at least 0.6. One HOLD or one opposite vote means no trade.
-- **Independent risk service:** checks today's loss against the 1%, 2% and 3% limits and can veto any trade. These limits are not in the strategy file, so no strategy version — and no agent — can loosen them.
+- **Independent risk service:** checks today's loss against the 1%, 2% and 3% limits and can veto any trade — see [1.2](#12-the-independent-risk-service) for how it works and why the desk cannot get round it.
 - **Record:** the decision, every vote, the risk check, the paper order and the position are written to the Lakebase register (append-only). After 22:00 they are copied to `history.*` in Delta, where the dashboard and the research jobs read them.
+
+### 1.2 The independent risk service
+
+The risk service is **not a person and not an AI**. It is a small piece of plain code, the desk's safety brake, and it runs as its **own Databricks App, `posaidon-risk`** (folder `app_risk/`).
+
+**What it does.** It works out today's result — closed trades plus open trades valued at the latest close from `features_live` — as a percentage of the account equity, and applies three fixed limits:
+
+| Today's loss | Level | Effect |
+|---|---|---|
+| 1% | 1 | Trading continues at **half size** |
+| 2% | 2 | **No new trades** for the rest of the day — the trade is vetoed |
+| 3% | 3 | **Open trades are closed** and the session is halted |
+
+Levels only go up during a day: if the loss recovers from 2.1% to 1.5%, the desk stays stopped until the next day.
+
+**How the decision cycle uses it**
+
+1. At the start of every cycle the desk calls `POST /refresh` on the risk app. The risk service recalculates the day's result and raises the halt level if a limit is reached. If the risk app cannot be reached, the cycle stops.
+2. The desk manages the open trade. If the halt level is 3, it closes the trade (exit reason `risk_halt`).
+3. When the desk decides BUY or SELL, it first commits the decision and the votes, then calls `POST /check` with only the decision ID and the size it wants.
+4. The risk service writes its verdict — approved or vetoed, the level, the reason and the size allowed — to `risk_check` in Lakebase.
+5. The desk reads that row back and trades **only if the risk service's row says approved**, at the size in that row. If there is no row (the app was down, timed out or failed), the desk does not trade. This is called *failing closed*.
+
+**What makes it independent**
+
+| Protection | How |
+|---|---|
+| Not an AI | Plain code. The agents cannot argue with it, and it does not read their reasons. |
+| Limits outside the strategy | The limits are written only in `app_risk/risk_service.py`. The strategy register rejects any YAML file that tries to set loss limits, so no strategy version — whether you write it or an agent drafts it — can loosen them. |
+| Own process | A separate app. A fault in the decision cycle cannot skip the check, because the desk cannot trade without the risk service's row. |
+| Own identity | The app runs as its own service principal, which is the only member of the Lakebase role `posaidon_risk`. |
+| Only writer of risk decisions | `src/desk/02b_lakebase_roles.sql` grants INSERT on `risk_check` and UPDATE on the day's result, halt level and status in `session_day` to `posaidon_risk` only. Database triggers enforce the same rule even for an identity with full table privileges, and stop the halt level from ever going down. |
+| Its own inputs | The account equity for the limits is the app's own setting (`RISK_EQUITY_USD` in `app_risk/app.yaml`), and it reads positions and prices from Lakebase itself. The desk sends only a decision ID and a size. |
+| Last word | Even when every voter agrees with the rule engine, a veto means no trade (the red *veto* arrow in the diagram). |
+
+The agents can see the risk status read-only through the desk app's `get_risk_status()` tool, so they know how close the day is to a limit, but they cannot change it.
+
+> **One caveat.** The triggers check membership of `posaidon_risk`. A Postgres *superuser* counts as a member of every role, so run the desk jobs as an ordinary identity (yourself or a service principal), never as a superuser, and never grant `posaidon_risk` to the identity that runs the decision cycle.
 
 ---
 
@@ -128,6 +166,7 @@ posaidon/
     00_check_network.py          # can the workspace reach your data feed?
     01_lakehouse_tables.sql      # Delta schemas and tables in catalog posaidon
     02_lakebase_tables.sql       # operational tables in Lakebase (schema trading_live)
+    02b_lakebase_roles.sql       # roles: only the risk service may write risk decisions
     03_synced_tables.py          # strategy_live and features_live synced tables (run once)
     04_uc_tools.sql              # Unity Catalog functions get_live_strategy, get_latest_features
     05_switch_timeframe.py       # move the desk to another chart timeframe
@@ -144,11 +183,13 @@ posaidon/
     50_backtest.py               # replays a strategy version over history (MLflow)
     60_replay_agents.py          # demo data: replays 30 days of bars through the voters
     broker.py, human_actions.py, indicators.py, lakebase.py,
-    risk_service.py, rules.py, timeframes.py   # shared modules
+    risk_client.py, rules.py, timeframes.py    # shared modules (risk_client calls the risk app)
   src/dashboards/
     posaidon_desk.lvdash.json    # the AI/BI dashboard (generated)
   tools/
     build_dashboard.py           # regenerates the dashboard JSON
+  app_risk/                      # Databricks App posaidon-risk: the independent risk service
+    app.py, risk_service.py, lakebase.py, app.yaml, requirements.txt
   app_desk/                      # Databricks App: MCP server for the live register
     app.py, app.yaml, lakebase.py, requirements.txt
   src/rag/                       # Part 7: the RAG layer
@@ -219,6 +260,7 @@ Two more places hold settings that a bundle variable cannot reach:
 | File | Setting |
 |---|---|
 | `app_desk/app.yaml` | `LAKEBASE_HOST`, `LAKEBASE_ENDPOINT`, `LAKEBASE_DATABASE` — copy them from the Lakebase **Connect** dialog. |
+| `app_risk/app.yaml` | The same three Lakebase values, plus `RISK_EQUITY_USD`: the account equity the 1% / 2% / 3% limits are measured against (default 1000). Only the risk service has this setting. |
 | `strategies/*.yaml` | The trading rules themselves (EMAs, stop, target, trailing stop, session, spread). A change becomes a **new version**: increase `version`, register, backtest, then promote. |
 
 Tip: keep your own values out of Git by putting them in a target instead of the defaults:
@@ -288,8 +330,8 @@ Run `src/desk/01_lakehouse_tables.sql` in the SQL editor (or attach it to the SQ
 1. **Compute → Lakebase → Create project** (the free account allows one project with scale-to-zero).
 2. Open the project's **Connect** dialog and note the host, the branch and the endpoint name.
 3. Register the project's database as a catalog in Unity Catalog (**Catalog → + → Create catalog → Lakebase**); note its name.
-4. Put the values into `databricks.yml` (`lakebase_*`) and `app_desk/app.yaml`.
-5. Run `src/desk/02_lakebase_tables.sql` in the Lakebase SQL editor (schema `trading_live`).
+4. Put the values into `databricks.yml` (`lakebase_*`), `app_desk/app.yaml` and `app_risk/app.yaml`.
+5. Run `src/desk/02_lakebase_tables.sql`, then `src/desk/02b_lakebase_roles.sql`, in the Lakebase SQL editor (schema `trading_live`).
 
 ### Step 5 — Synced tables and Unity Catalog tools
 
@@ -298,12 +340,18 @@ Run once, in this order:
 1. `src/desk/03_synced_tables.py` (notebook) — creates `strategy_live` and `features_live` in Lakebase.
 2. `src/desk/04_uc_tools.sql` (SQL editor) — creates `get_live_strategy()` and `get_latest_features()`.
 
-### Step 6 — Deploy again and set the timeframe
+### Step 6 — Deploy again, separate the risk service, set the timeframe
 
 ```bash
 databricks bundle deploy
 databricks bundle run switch_timeframe
 ```
+
+The deploy creates the three apps, including `posaidon-risk`. Now give each identity its Lakebase role, using the template at the end of `src/desk/02b_lakebase_roles.sql`:
+
+1. Open each app's page (**Compute → Apps**) and note its service principal's application ID.
+2. In the Lakebase project, add a Postgres role for each of them (**Roles → Add role**).
+3. Run the `GRANT` lines: `posaidon_risk` to the risk app only, `posaidon_desk` to the identity that runs `posaidon-desk-cycle`, `posaidon_reader` to the two MCP apps and the nightly job.
 
 The default is 1-hour bars with Yahoo Finance data, the lightest setting for the free account.
 
@@ -461,7 +509,7 @@ databricks bundle deploy
 | SQL warehouse | One, 2X-Small | Used by the SQL tasks, the dashboard and the apps. |
 | Lakebase | One project, scale-to-zero; the older database instances are not available | The code uses the Lakebase **projects** API. |
 | Synced tables | Not continuous | Refreshed on demand: `strategy_live` on promotion and each morning, `features_live` after each bar. |
-| Apps | Up to 3; each stops 24 hours after it starts | The morning job (`posaidon-desk-morning`) starts both apps before the session. |
+| Apps | Up to 3; each stops 24 hours after it starts | Posaidon uses exactly three: `posaidon-risk`, `posaidon-desk-mcp` and `posaidon-rag-mcp`. The morning job (`posaidon-desk-morning`) starts all three before the session. If the risk app is not running, the desk does not trade. |
 | Model Serving | Limited endpoints, no GPUs; hosted Claude/GPT blocked | Llama by default; Claude/OpenAI via external endpoints on your keys. |
 | Internet | Only trusted addresses | Run `posaidon-network-check` first; Yahoo Finance worked. |
 | AI Search | One endpoint, one unit | Exactly what the RAG layer uses. |
@@ -475,7 +523,7 @@ Ways to save quota: stay on `1h` bars, pause `posaidon-rag-ingest`, keep one vot
 
 | Time (UK) | What runs |
 |---|---|
-| 14:00 | `posaidon-desk-morning`: starts the apps, syncs `strategy_live` |
+| 14:00 | `posaidon-desk-morning`: starts the three apps (risk, desk MCP, RAG MCP), syncs `strategy_live` |
 | 14:25 | `posaidon-rag-prefetch`: event context for the session (RAG) |
 | 14:30–22:00 | `posaidon-desk-cycle`: once per bar — bars, features, sync, decision |
 | after 22:00 | `posaidon-desk-nightly`: register copied to Delta, outcomes computed |
@@ -497,6 +545,8 @@ Human-only actions: promoting a strategy version (`posaidon-strategy-promote`) a
 | App stopped | Free-account apps stop after 24 hours; run `databricks bundle run desk_morning` or start the app on its page. |
 | Dashboard says "No data" | Normal before the first sessions; run the replay notebook (section 11). Trade widgets fill only after real paper trades. |
 | `Cannot cast NaN to DECIMAL` | Write with explicit schemas (as the replay notebook does); ANSI mode does not allow NaN in DECIMAL columns. |
+| `risk service unavailable, no trade` | The `posaidon-risk` app is stopped or failing. Start it (`databricks bundle run desk_morning` or its app page) and check its logs. The desk is failing closed, as designed. |
+| `only the risk service (role posaidon_risk) may write to risk_check` | The decision cycle tried to write a risk check itself, or the risk app's identity is not a member of `posaidon_risk`. Check the `GRANT` lines from step 6. |
 | `CREATE CATALOG` not permitted | Create the catalog `posaidon` in the Catalog UI first, then run the SQL. |
 
 ---
