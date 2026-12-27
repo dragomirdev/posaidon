@@ -1,0 +1,10 @@
+command: ["python", "app.py"]
+env:                                   # from the Lakebase project's Connect dialog
+  - name: LAKEBASE_HOST
+    value: ep-xxxx.database.region.databricks.com
+  - name: LAKEBASE_ENDPOINT
+    value: projects/posaidon/branches/production/endpoints/primary
+  - name: LAKEBASE_DATABASE
+    value: databricks_postgres
+  - name: RISK_EQUITY_USD              # account equity for the 1% / 2% / 3% limits
+    value: "1000"
