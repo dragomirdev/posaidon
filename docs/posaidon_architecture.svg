@@ -117,8 +117,8 @@
 <text x="1500" y="150" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="15.5" font-weight="800" fill="#1D4ED8" text-anchor="start">DECISION SERVICE · every bar (5m–1d)</text>
 <rect x="1500" y="170" width="380" height="104" rx="12" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
 <text x="1518" y="200" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="17" font-weight="700" fill="#14213D" text-anchor="start">1  Rule engine</text>
-<text x="1518" y="226" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">deterministic code: crossovers,</text>
-<text x="1518" y="248" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">stops 2.5 × ATR, +35 pips target</text>
+<text x="1518" y="226" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">EMA stack → candidate; stop, target and</text>
+<text x="1518" y="248" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">trailing from the live version (v4: 2.5 × ATR)</text>
 <path d="M1690,274 V290" fill="none" stroke="#1D4ED8" stroke-width="2.5" marker-end="url(#ah)"/>
 <rect x="1500" y="292" width="380" height="104" rx="12" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
 <text x="1518" y="322" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="17" font-weight="700" fill="#14213D" text-anchor="start">2  AI agents vote</text>
@@ -136,7 +136,9 @@
 <text x="1518" y="614" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Lakebase decision register</text>
 <path d="M1320,685 H1378 V222 H1496" fill="none" stroke="#1D4ED8" stroke-width="2.5" marker-end="url(#ah)"/>
 <path d="M1378,344 H1496" fill="none" stroke="#1D4ED8" stroke-width="2.5" marker-end="url(#ah)"/>
-<text x="1370" y="470" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="600" fill="#1D4ED8" text-anchor="middle" transform="rotate(-90 1370 470)">MCP tools (read)</text>
+<text x="1370" y="470" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="600" fill="#1D4ED8" text-anchor="middle" transform="rotate(-90 1370 470)">reads from Lakebase</text>
+<text x="1437" y="214" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="600" fill="#1D4ED8" text-anchor="middle">SQL read</text>
+<text x="1437" y="336" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="600" fill="#1D4ED8" text-anchor="middle">MCP tools</text>
 <path d="M1500,610 H1448 V805 H1324" fill="none" stroke="#1D4ED8" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#ah)"/>
 <rect x="1480" y="712" width="200" height="118" rx="14" fill="#F6F7F9" stroke="#5B6475" stroke-width="2"/>
 <text x="1496" y="741" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Broker API</text>
