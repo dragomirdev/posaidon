@@ -17,7 +17,7 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 
 ## Contents
 
-1. [How it works](#1-how-it-works) — including [one decision, step by step](#11-one-decision-step-by-step) and [the independent risk service](#12-the-independent-risk-service)
+1. [How it works](#1-how-it-works) — including [one decision, step by step](#11-one-decision-step-by-step), [the independent risk service](#12-the-independent-risk-service) and [the nightly copy to Delta](#13-after-2200-the-register-is-copied-to-delta)
 2. [Repository layout](#2-repository-layout)
 3. [What you need](#3-what-you-need)
 4. [The one configuration file: `databricks.yml`](#4-the-one-configuration-file-databricksyml)
@@ -151,6 +151,41 @@ Levels only go up during a day: if the loss recovers from 2.1% to 1.5%, the desk
 The agents can see the risk status read-only through the desk app's `get_risk_status()` tool, so they know how close the day is to a limit, but they cannot change it.
 
 > **One caveat.** The triggers check membership of `posaidon_risk`. A Postgres *superuser* counts as a member of every role, so run the desk jobs as an ordinary identity (yourself or a service principal), never as a superuser, and never grant `posaidon_risk` to the identity that runs the decision cycle.
+
+### 1.3 After 22:00: the register is copied to Delta
+
+"Register copied to Delta" is a nightly copy job. It takes the day's trading log out of Lakebase and saves it into the Lakehouse's permanent Delta tables.
+
+**The register** is the set of operational tables in Lakebase. During the live session, 14:30–22:00 UK, the decision service writes every step into them:
+
+| Table | What it holds |
+|---|---|
+| `decision_cycle` | one row per decision |
+| `agent_vote` | each agent's vote, confidence and reason |
+| `risk_check` | approved or vetoed, and why |
+| `human_action` | whether you took or skipped the trade |
+| `broker_order`, `fill` | orders and fills on the paper account |
+| `position`, `session_day` | open trades and the day's P&L |
+
+It is called a register because it is append-only: database triggers stop anyone editing or deleting rows, so it is a reliable record of what happened.
+
+**Copied to Delta** means the job [`src/desk/40_copy_register.py`](src/desk/40_copy_register.py). It runs after 22:00 UK on trading days, reads that day's rows from each of those Lakebase tables, adds a `trade_date` column, and merges them into matching Delta tables in the Lakehouse: `posaidon.history.decision_cycle`, `posaidon.history.agent_vote`, and so on. Because it merges on each table's key, running it twice for the same day changes nothing.
+
+**Why the copy is needed:** the two stores do different jobs.
+
+- **Lakebase** is fast and transactional. It is built for the live session, where every bar needs quick reads and safe writes.
+- **The Lakehouse** keeps the long history. The overnight learning lab backtests on it, the AI/BI dashboard reads it, and the nightly RAG job turns it into memory. None of those read Lakebase.
+
+The copy is nightly rather than continuous because the register is small, at most a few hundred rows a day. Nothing needs it before the overnight jobs, so one batch after the close is simpler and cheaper on the free account.
+
+The copy does not delete anything from Lakebase. The day's rows stay there as well, so it is a copy, not a move.
+
+**What happens next, overnight.** The RAG nightly job ([`src/rag/02b_decision_memory.sql`](src/rag/02b_decision_memory.sql)) takes yesterday's rows from `history.decision_cycle`, joins them with `research.decision_outcome`, and writes one short document per decision into `bronze.documents_raw`: what the decision was, how the price moved after 1 hour and 4 hours, and how many agents were right. These follow the normal path (silver → `gold.rag_chunks` → Delta Sync → AI Search index) and become the agents' memory. Two points:
+
+- RAG gets a summary, not everything. Individual votes, risk checks and orders stay in `history.*`.
+- The memories are delayed on purpose. Each is dated 4 hours after its bar and only appears the next day, so an agent can never "remember" an outcome it could not have known at decision time.
+
+In the diagram this is the dashed teal arrow from Lakebase up to *Decision history*, and the short dashed cyan arrow from *Decision history* into Bronze `documents_raw`.
 
 ---
 
