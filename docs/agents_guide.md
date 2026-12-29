@@ -24,8 +24,10 @@ To get a newer version later, open the folder, click **Git** next to its name, t
 ## Step 2. Load the Bronze table
 
 1. In the Git folder open `intelligence-desk`, then the notebook `load_bronze`.
-2. To store the data somewhere other than `posaidon.bronze`, change the `schema` box at the top. The catalog must already exist: create it under **Catalog** > **+** if needed.
+2. The data goes to `posaidon.bronze`. The catalog `posaidon` must already exist: create it under **Catalog** > **+** if needed. To use another catalog or schema, see the note below.
 3. Choose **Serverless** compute and press **Run all**.
+
+> **The settings boxes appear at the top of a notebook after its first run.** To change a setting before that, press ▶ on the cell that starts with `dbutils.widgets`, fill in the boxes, then press **Run all**.
 
 Each agent prints one line: its status, the rows it fetched and the new rows. Running it again adds only new or revised figures.
 
@@ -61,8 +63,10 @@ If you prefer the command line, `intelligence-desk/` is also a Databricks bundle
 ## Step 5. Ask the 9 AI agents for a vote
 
 1. In the Git folder open `voting-desk`, then the notebook `ask_the_desk`.
-2. Choose **long** or **short** in the `direction` box. If you changed the schema in step 2, change `bronze` to match.
-3. Press **Run all**. A vote usually takes under a minute.
+2. Press **Run all**. The first run asks about a **long** trade, and a vote usually takes under a minute.
+3. To ask about a **short** trade, change the `direction` box at the top and press **Run all** again. If you changed the schema in step 2, change `bronze` to match.
+
+Databricks may warn that a core Python package changed. That is the update of `databricks-sdk`, which the desk needs.
 
 You get the decision, the score, and each agent's vote with its reason. A trade needs a score of at least +0.35 and 60% of the voting weight in agreement. The rules are explained in [the voting desk README](../voting-desk/README.md).
 
@@ -82,8 +86,8 @@ WHERE decision_id = '<decision_id from the decisions table>' ORDER BY round, age
 In step 5 you choose the direction. Here 3 rule-based strategies look for a trade themselves, and the agents vote on it.
 
 1. In `voting-desk` open the notebook `propose_and_vote`.
-2. **The first time, set `review` to `yes`.** This back-tests the strategies and saves the result in `strategy_reviews`. Repeat it about once a month.
-3. Press **Run all**, a few minutes after an hour closes on a weekday and after the Bronze load.
+2. Press **Run all**, a few minutes after an hour closes on a weekday and after the Bronze load. The first run also back-tests the strategies and saves the result in `strategy_reviews`.
+3. About once a month, set the `review` box to `yes` for one run to repeat the back-test.
 
 Most runs find no signal, which is normal. A signal older than 1 hour is dropped.
 

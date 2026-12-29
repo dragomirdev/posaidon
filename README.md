@@ -2,6 +2,10 @@
 
 Posaidon is an experimental, multi-agent trading desk for **GBP/USD**, built entirely on the Databricks™ platform and designed to run on the **free Databricks account (Free Edition)**. A rule engine proposes a trade, one or more AI models vote **BUY, SELL or HOLD**, a risk service has the final word, and every decision, vote and trade is recorded so it can be explained later.
 
+![Posaidon architecture: 9 data sources, Lakehouse, Lakebase, decision service, RAG knowledge layer and AI/BI dashboard](docs/posaidon_architecture.png)
+
+*The full architecture (Parts 2 and 6–8). An editable vector version is in [`docs/posaidon_architecture.svg`](docs/posaidon_architecture.svg).*
+
 It is the companion code to my LinkedIn newsletter series *Building an Automated Trading System* (newsletter: **Cloud, Data & AI Architecture**):
 
 | Part | Article |
@@ -40,9 +44,7 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 
 ## 1. How it works
 
-![Posaidon architecture: Lakehouse, Lakebase, decision service, RAG knowledge layer and AI/BI dashboard](docs/posaidon_architecture.png)
-
-*The full architecture (Parts 6–8). An editable vector version is in [`docs/posaidon_architecture.svg`](docs/posaidon_architecture.svg).*
+The full architecture is in [the diagram at the top of this page](#posaidon--an-ai-trading-desk-on-databricks).
 
 - **Lakehouse (Delta Lake + Unity Catalog)**, catalog `posaidon`: market data, features, strategy versions, history and research.
 - **Lakebase (managed PostgreSQL)**, schema `trading_live`: the live session — decisions, votes, risk checks, orders and positions. The register is append-only, enforced by database triggers.
