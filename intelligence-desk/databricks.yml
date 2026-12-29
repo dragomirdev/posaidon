@@ -1,0 +1,98 @@
+bundle:
+  name: intelligence-desk
+
+variables:
+  schema:
+    description: Unity Catalog schema (catalog.schema) that holds the Bronze tables
+    default: posaidon.bronze
+  secret_scope:
+    description: Secret scope for the optional EIA and BLS settings
+    default: intelligence-desk
+  enable:
+    description: Paused sources to switch on, joined with + (see README)
+    default: none
+
+sync:
+  include: [intelligence_desk/**, run_agent.py]
+  exclude: [tests/**]
+
+resources:
+  jobs:
+    intelligence_market:
+      name: Intelligence Desk - market agents
+      max_concurrent_runs: 1
+      schedule:
+        quartz_cron_expression: "0 5 * * * ?"     # 5 minutes past every hour
+        timezone_id: Europe/London
+      environments: &env
+        - environment_key: default
+          spec:
+            environment_version: "2"
+            dependencies: ["requests>=2.31", "pandas>=2.0", "defusedxml>=0.7", tzdata, databricks-sdk]
+      tasks:
+        - task_key: market_sentiment
+          depends_on: [{task_key: news}]     # both call GDELT, which refuses parallel callers
+          run_if: ALL_DONE
+          environment_key: default
+          spark_python_task:
+            python_file: ./run_agent.py
+            parameters: [--agent, market_sentiment, --schema, "${var.schema}", --secret-scope, "${var.secret_scope}", --enable, "${var.enable}"]
+        - task_key: news
+          environment_key: default
+          spark_python_task:
+            python_file: ./run_agent.py
+            parameters: [--agent, news, --schema, "${var.schema}", --secret-scope, "${var.secret_scope}", --enable, "${var.enable}"]
+        - task_key: oil_energy
+          environment_key: default
+          spark_python_task:
+            python_file: ./run_agent.py
+            parameters: [--agent, oil_energy, --schema, "${var.schema}", --secret-scope, "${var.secret_scope}", --enable, "${var.enable}"]
+        - task_key: market_regime
+          environment_key: default
+          spark_python_task:
+            python_file: ./run_agent.py
+            parameters: [--agent, market_regime, --schema, "${var.schema}", --secret-scope, "${var.secret_scope}", --enable, "${var.enable}"]
+
+    intelligence_macro:
+      name: Intelligence Desk - macro agents
+      max_concurrent_runs: 1
+      schedule:
+        # After the UK releases (07:00), the US releases (13:30) and the Fed (19:00), London time
+        quartz_cron_expression: "0 15,45 7,13,19 ? * MON-FRI"
+        timezone_id: Europe/London
+      environments: *env
+      tasks:
+        - task_key: government_fiscal
+          environment_key: default
+          spark_python_task:
+            python_file: ./run_agent.py
+            parameters: [--agent, government_fiscal, --schema, "${var.schema}", --secret-scope, "${var.secret_scope}", --enable, "${var.enable}"]
+        - task_key: monetary_policy
+          environment_key: default
+          spark_python_task:
+            python_file: ./run_agent.py
+            parameters: [--agent, monetary_policy, --schema, "${var.schema}", --secret-scope, "${var.secret_scope}", --enable, "${var.enable}"]
+        - task_key: employment
+          environment_key: default
+          spark_python_task:
+            python_file: ./run_agent.py
+            parameters: [--agent, employment, --schema, "${var.schema}", --secret-scope, "${var.secret_scope}", --enable, "${var.enable}"]
+        - task_key: inflation
+          environment_key: default
+          spark_python_task:
+            python_file: ./run_agent.py
+            parameters: [--agent, inflation, --schema, "${var.schema}", --secret-scope, "${var.secret_scope}", --enable, "${var.enable}"]
+        - task_key: event_calendar
+          environment_key: default
+          spark_python_task:
+            python_file: ./run_agent.py
+            parameters: [--agent, event_calendar, --schema, "${var.schema}", --secret-scope, "${var.secret_scope}", --enable, "${var.enable}"]
+
+targets:
+  dev:
+    mode: development     # schedules are paused in this mode
+    default: true
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}

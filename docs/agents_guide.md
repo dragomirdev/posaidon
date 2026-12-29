@@ -1,0 +1,121 @@
+# The 9 data agents and the 9 voting agents: where to go and what to do
+
+This is the code for the Intelligence Desk in Part 2 of the series, [When the AI Agents Agree, I Review at the End of the Day](https://www.linkedin.com/pulse/when-ai-agents-agree-i-review-end-day-dragomir-kovacevic-rsoce/). It comes in two halves:
+
+| Folder | What it is | Uses AI? | Where you see it in Databricks |
+|---|---|---|---|
+| [`intelligence-desk/`](../intelligence-desk) | 9 agents that collect public data into one Bronze table | No, plain code | **Jobs & Pipelines**, and the tables in **Catalog** |
+| [`voting-desk/`](../voting-desk) | 9 AI agents that read that table and vote on a GBP/USD trade | Yes, open models hosted by Databricks | A notebook, or an app on the **Agents** page |
+
+They can be used on their own. They do not feed the Posaidon decision cycle, and its risk service does not check their votes. Neither half can place an order.
+
+**The order matters:** load the data (steps 1 to 4) before you ask for a vote (step 5). An agent whose data is out of date abstains, and with fewer than 5 agents voting there is no trade.
+
+The screen names below are from December 2026.
+
+## Step 1. Get the code into Databricks
+
+1. In the Databricks sidebar click **Workspace** and open your home folder.
+2. Click **Create** > **Git folder**.
+3. Paste `https://github.com/dragomirdev/posaidon.git`, choose **GitHub** and click **Create Git folder**.
+
+To get a newer version later, open the folder, click **Git** next to its name, then **Pull**.
+
+## Step 2. Load the Bronze table
+
+1. In the Git folder open `intelligence-desk`, then the notebook `load_bronze`.
+2. To store the data somewhere other than `posaidon.bronze`, change the `schema` box at the top. The catalog must already exist: create it under **Catalog** > **+** if needed.
+3. Choose **Serverless** compute and press **Run all**.
+
+Each agent prints one line: its status, the rows it fetched and the new rows. Running it again adds only new or revised figures.
+
+## Step 3. Check the data
+
+- **Catalog** > `posaidon` > `bronze` > `intelligence_raw` holds the data, one row per fact.
+- `intelligence_runs`, in the same place, is the log: one row per agent run, with the error of each source that failed.
+
+In the **SQL Editor**:
+
+```sql
+-- the last run of each agent
+SELECT agent, status, records_new, errors, paused, finished_at
+FROM posaidon.bronze.intelligence_runs
+QUALIFY row_number() OVER (PARTITION BY agent ORDER BY finished_at DESC) = 1;
+```
+
+`ok` means every source answered, `partial` means some did, and `failed` means none did.
+
+## Step 4. Refresh it on a schedule
+
+1. Open `load_bronze` and click **Schedule** at the top right.
+2. Choose **Advanced**, tick the cron option and enter `0 10 * ? * MON-FRI`. Set the time zone to **Europe/London**. This runs at 10 minutes past every hour on weekdays.
+3. Under **More options** > **Parameters** add `agents` with the value `auto`.
+4. Add your email for failures, then click **Create**.
+
+`auto` runs the 4 market agents every hour, and the 5 macro agents only at 07:10, 14:10 and 19:10. The US statistics office allows 25 free requests a day, and running all 9 every hour would exceed that.
+
+The job appears under **Jobs & Pipelines**, where you can pause it or press **Run now**. Hourly runs use some of the Free Edition compute allowance.
+
+If you prefer the command line, `intelligence-desk/` is also a Databricks bundle with two scheduled jobs. See [its README](../intelligence-desk/README.md). Use one method, not both.
+
+## Step 5. Ask the 9 AI agents for a vote
+
+1. In the Git folder open `voting-desk`, then the notebook `ask_the_desk`.
+2. Choose **long** or **short** in the `direction` box. If you changed the schema in step 2, change `bronze` to match.
+3. Press **Run all**. A vote usually takes under a minute.
+
+You get the decision, the score, and each agent's vote with its reason. A trade needs a score of at least +0.35 and 60% of the voting weight in agreement. The rules are explained in [the voting desk README](../voting-desk/README.md).
+
+Every vote is saved. To read them again:
+
+```sql
+SELECT decided_at, direction, outcome, score, reason
+FROM posaidon.voting_desk.decisions ORDER BY decided_at DESC;
+
+SELECT agent, round, vote, confidence, abstained, reason
+FROM posaidon.voting_desk.votes
+WHERE decision_id = '<decision_id from the decisions table>' ORDER BY round, agent;
+```
+
+## Step 6. Optional: put the agents on the Agents page
+
+This installs the voting desk as an app with its own web page.
+
+> **The Free Edition allows 3 apps, and the full Posaidon desk already uses 3** (`posaidon-risk`, `posaidon-desk-mcp` and `posaidon-rag-mcp`). With all three installed there is no slot left, so stay with the notebook in step 5. Do not remove `posaidon-risk` to make room: the desk does not trade without it.
+
+1. If you use other schemas, put them in `voting-desk/app.yaml`.
+2. Open the notebook `install_app` in `voting-desk` and press **Run all**. It takes a few minutes and prints the app's address.
+3. Open the address. Databricks asks once for permission: read it, then press **Authorize**.
+4. Ask about a long or a short trade.
+
+It is listed as one app, `agent-bricks-voting-desk`, on the **Agents** page and under **Compute** > **Apps**. On the Free Edition it stops after 24 hours: open its page and press **Start**.
+
+## Switch on the paused data sources
+
+Four sources are in the code but switched off:
+
+| Name | What you need |
+|---|---|
+| `us_crude_stocks` | A free `EIA_API_KEY` from [eia.gov/opendata](https://www.eia.gov/opendata/) |
+| `us_release_dates` | Your email as `BLS_CONTACT_EMAIL`. It is sent to bls.gov with each request |
+| `gdelt_news`, `gdelt_tone` | Nothing, but the service refuses frequent callers |
+
+For the GDELT sources, put `gdelt_news+gdelt_tone` in the notebook's `enable` box. The two that need a key read it from a Databricks secret, which [the README](../intelligence-desk/README.md#keys-on-databricks) sets up for the bundle. Never write a key in a notebook or commit it to Git.
+
+**While `us_release_dates` is off, the agents do not know the US payrolls and CPI dates,** so they cannot avoid a trade around them.
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| Status `partial` | One source did not answer. Read `errors` in `intelligence_runs`. The other sources were saved |
+| Connection errors for one site | Your workspace may block it. The Free Edition allows only trusted sites |
+| "no GBP/USD price or regime in Bronze" | Run `load_bronze` first, and check that `bronze` points at the same schema |
+| Many agents abstain | Their data is out of date. Run `load_bronze` with `agents` set to `all` |
+| The vote is refused at a weekend | The FX market is closed. This is intended |
+| The app does not open | It has probably stopped after 24 hours. Press **Start** on its page |
+| Creating the app fails | Check for a free app slot under **Compute** > **Apps** |
+
+## Before you rely on it
+
+This is a demonstration, not financial advice. The voting thresholds have not been back-tested, the AI agents can misread evidence or lean the other way on a second run, and Yahoo prices are for study only. The full disclaimer is in the [main README](../README.md#15-disclaimer-and-trademarks).

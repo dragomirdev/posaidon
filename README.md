@@ -6,6 +6,7 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 
 | Part | Article |
 |---|---|
+| 2 | [When the AI Agents Agree, I Review at the End of the Day](https://www.linkedin.com/pulse/when-ai-agents-agree-i-review-end-day-dragomir-kovacevic-rsoce/) – code and steps: [the 9 data agents and the 9 voting agents](docs/agents_guide.md) |
 | 5 | [Posaidon: Building a Trading Lakehouse on Databricks](https://www.linkedin.com/pulse/automated-trading-part-5-posaidon-building-lakehouse-kovacevic-kii2e/) |
 | 6 | [Improving the AI Trading Desk: Lakebase for the Live Session, Lakehouse for History](https://www.linkedin.com/pulse/improving-ai-trading-desk-lakebase-live-session-dragomir-kovacevic-kw7ce/) – code: [1 of 2](https://www.linkedin.com/pulse/posaidon-part-6-implementation-1-2-tables-features-rules-kovacevic-kkhge/), [2 of 2](https://www.linkedin.com/pulse/posaidon-part-6-implementation-2-risk-decisions-models-kovacevic-nwcxe/) |
 | 7 | [Giving Posaidon a Memory: RAG for the AI Trading Desk](https://www.linkedin.com/pulse/giving-posaidon-memory-rag-ai-trading-desk-dragomir-kovacevic-5m1ze/) |
@@ -16,6 +17,8 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 ---
 
 ## Contents
+
+**New: [the 9 data agents and the 9 voting agents, where to go and what to do](docs/agents_guide.md).** They run on their own, separately from the desk described below.
 
 1. [How it works](#1-how-it-works) — including [one decision, step by step](#11-one-decision-step-by-step), [the independent risk service](#12-the-independent-risk-service) and [the nightly copy to Delta](#13-after-2200-the-register-is-copied-to-delta)
 2. [Repository layout](#2-repository-layout)
@@ -242,7 +245,10 @@ posaidon/
     app.py, retrieval.py, app.yaml, requirements.txt
   agents/
     vote_writer.py               # votes that cite their evidence (Part 7)
+  intelligence-desk/             # Part 2: 9 data agents that fill bronze.intelligence_raw
+  voting-desk/                   # Part 2: 9 AI agents that vote on a trade (advice only)
   docs/
+    agents_guide.md              # where to go and what to do for those two
     posaidon_architecture.png    # the architecture diagram used in this README (and .svg)
 ```
 
@@ -544,7 +550,7 @@ databricks bundle deploy
 | SQL warehouse | One, 2X-Small | Used by the SQL tasks, the dashboard and the apps. |
 | Lakebase | One project, scale-to-zero; the older database instances are not available | The code uses the Lakebase **projects** API. |
 | Synced tables | Not continuous | Refreshed on demand: `strategy_live` on promotion and each morning, `features_live` after each bar. |
-| Apps | Up to 3; each stops 24 hours after it starts | Posaidon uses exactly three: `posaidon-risk`, `posaidon-desk-mcp` and `posaidon-rag-mcp`. The morning job (`posaidon-desk-morning`) starts all three before the session. If the risk app is not running, the desk does not trade. |
+| Apps | Up to 3; each stops 24 hours after it starts | Posaidon uses exactly three: `posaidon-risk`, `posaidon-desk-mcp` and `posaidon-rag-mcp`. The morning job (`posaidon-desk-morning`) starts all three before the session. If the risk app is not running, the desk does not trade. The optional voting desk app needs a slot of its own; its notebook does not. |
 | Model Serving | Limited endpoints, no GPUs; hosted Claude/GPT blocked | Llama by default; Claude/OpenAI via external endpoints on your keys. |
 | Internet | Only trusted addresses | Run `posaidon-network-check` first; Yahoo Finance worked. |
 | AI Search | One endpoint, one unit | Exactly what the RAG layer uses. |

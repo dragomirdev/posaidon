@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voting Desk</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#16233b;--dim:#5b677c;--line:#dde2ea;--yes:#0f7b6c;--no:#b4432f;--mute:#8a93a3}
+@media(prefers-color-scheme:dark){:root{--bg:#10182a;--card:#18233a;--ink:#e9edf5;--dim:#a3aec2;--line:#2b3853;--yes:#4cc2b0;--no:#ee8a75;--mute:#7c879b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:920px;margin:0 auto;padding:32px 20px}h1{margin:0;font-size:28px}p{margin:6px 0}.dim{color:var(--dim)}
+.bar{display:flex;gap:10px;margin:20px 0;flex-wrap:wrap}button{font:inherit;font-weight:600;padding:10px 18px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:disabled{opacity:.5;cursor:default}button:focus-visible{outline:3px solid var(--yes)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:12px 0}
+.vote{display:grid;grid-template-columns:190px 150px 1fr;gap:14px;padding:12px 0;border-top:1px solid var(--line)}.vote:first-child{border:0}
+.n{font-variant-numeric:tabular-nums;font-weight:600}.yes{color:var(--yes)}.no{color:var(--no)}.mute{color:var(--mute)}
+.big{font-size:24px;font-weight:700}@media(max-width:680px){.vote{grid-template-columns:1fr;gap:2px}}
+</style></head><body><main>
+<h1>Voting Desk</h1>
+<p class="dim">9 AI agents read your Bronze table and vote on a GBP/USD trade. The desk advises only: it cannot place orders.</p>
+<div class="bar"><button data-d="long">Ask about a long trade</button><button data-d="short">Ask about a short trade</button></div>
+<div id="out" aria-live="polite"></div></main>
+<script>
+const out=document.getElementById('out'),buttons=document.querySelectorAll('button');let names={};
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const sign=x=>(x>0?'+':'')+x.toFixed(2);
+const say=t=>out.replaceChildren(el('div','card',t));
+fetch('api/about').then(r=>r.json()).then(a=>names=a.agents);
+function show(r){
+  const p=r.proposal,d=r.decision,top=el('div','card');
+  top.append(el('div','big '+(d.outcome==='TRADE'?'yes':'no'),d.outcome.replace('_',' ')),el('p','',d.reason),
+    el('p','dim',`${p.direction.toUpperCase()} ${p.pair}, entry ${p.entry}, stop ${p.stop}, target ${p.target}`));
+  if(d.score!=null)top.append(el('p','n',`Score ${sign(d.score)} (needs +0.35) · Agreement ${Math.round(d.agreement*100)}% (needs 60%) · ${d.voters} agents voted`));
+  if(d.exit_by)top.append(el('p','',`Exit by ${new Date(d.exit_by).toLocaleString()}, before the next high-impact event`));
+  d.warnings.forEach(w=>top.append(el('p','no','Warning: '+w)));
+  const list=el('div','card');
+  r.round2.forEach((v,i)=>{const row=el('div','vote'),was=r.round1[i].vote;
+    row.append(el('strong','',names[v.agent]||v.agent));
+    row.append(v.abstained?el('span','mute','abstained'):el('span','n '+(v.vote>0?'yes':v.vote<0?'no':'mute'),`${sign(v.vote)} × ${v.confidence.toFixed(2)}`+(was!==v.vote?` (was ${sign(was)})`:'')));
+    const why=el('div');why.append(el('div','',v.reason));
+    v.evidence.forEach(e=>why.append(el('div','dim',r.evidence[v.agent][+e.slice(1)-1])));
+    row.append(why);list.append(row)});
+  out.replaceChildren(top);
+  if(r.challenge){const c=el('div','card');c.append(el('strong','','The Challenger ('+r.challenge.severity+')'),el('p','',r.challenge.argument));out.append(c)}
+  out.append(list,el('p','dim','Each vote is shown as vote × confidence. This is an experiment, not financial advice.'));
+}
+async function ask(direction){
+  buttons.forEach(b=>b.disabled=true);say('Starting');
+  try{
+    const r=await fetch('api/runs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({direction})}),j=await r.json();
+    if(!r.ok)throw Error(j.detail);
+    for(;;){await new Promise(f=>setTimeout(f,2000));
+      const q=await fetch('api/runs/'+j.id);if(!q.ok)throw Error('The app restarted during this decision. Please ask again.');
+      const s=await q.json();
+      if(s.status==='done'){show(s.result);break}if(s.status==='failed')throw Error(s.error);say(s.step+'. This takes a minute or two.')}
+  }catch(e){say('Could not finish: '+e.message)}
+  buttons.forEach(b=>b.disabled=false);
+}
+buttons.forEach(b=>b.addEventListener('click',()=>ask(b.dataset.d)));
+</script></body></html>

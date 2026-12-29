@@ -1,0 +1,8 @@
+command: ["python", "app.py"]
+env:
+  - name: WAREHOUSE_ID
+    valueFrom: sql-warehouse
+  - name: BRONZE_SCHEMA
+    value: posaidon.bronze
+  - name: DESK_SCHEMA
+    value: posaidon.voting_desk
