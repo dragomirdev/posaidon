@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 # The voters and the Challenger run on different model families, so they do not share blind spots (Part 2).
 VOTER_MODEL = "system.ai.gpt-oss-120b"
-CHALLENGER_MODEL = "system.ai.meta-llama-3-3-70b-instruct"
+CHALLENGER_MODEL = "system.ai.qwen3-next-80b-a3b-instruct"
 
 VOTERS = {
     "market_sentiment": (

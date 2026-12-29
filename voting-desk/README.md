@@ -66,7 +66,8 @@ If the search fails, the agents vote on their facts alone and the decision carri
 
 ## Models
 
-`system.ai.gpt-oss-120b` for the voters and `system.ai.meta-llama-3-3-70b-instruct` for the Challenger. Both are in the
+`system.ai.gpt-oss-120b` for the voters and `system.ai.qwen3-next-80b-a3b-instruct` for the Challenger
+(Databricks retired its first model, Llama 3.3 70B, in December 2026). Both are in the
 Databricks Free Edition, which has no Claude or Codex models. Change them at the top of `voting_desk/agents.py`.
 One decision makes up to 19 model calls, more if an answer has to be corrected, and takes under a minute.
 

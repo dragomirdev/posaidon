@@ -104,6 +104,24 @@ docs = (raw
     .withColumn("licence_ok", F.col("source").isin(*LICENSED_SOURCES))
     .withColumn("language", F.lit("en")))
 
+# Menus, footers and buttons come along with every page of a site. A paragraph that stands in at least 5 documents and
+# 30% of a source's documents is one of those, not news. content_hash is of the full text, so this never makes a new version.
+paragraphs = (docs.where("version = 1")
+    .select("source", "doc_id", F.explode(F.array_distinct(F.split("body", r"\n\s*\n"))).alias("p"))
+    .withColumn("p", F.trim("p")))
+sizes = docs.where("version = 1").groupBy("source").agg(F.count("*").alias("total"))
+repeated = {(r.source, r.p) for r in (paragraphs.groupBy("source", "p").agg(F.countDistinct("doc_id").alias("n"))
+            .join(sizes, "source").where("n >= 5 AND n >= 0.3 * total").collect())}
+
+
+@F.udf(StringType())
+def without_menus(source, body):
+    return "\n\n".join(p.strip() for p in re.split(r"\n\s*\n", body or "") if p.strip() and (source, p.strip()) not in repeated)
+
+
+docs = docs.withColumn("body", without_menus("source", "body"))
+print(f"{len(repeated)} repeated menu paragraphs left out")
+
 (docs.select("doc_id", "version", "published_ts", "source", "title", "url", "language",
              "currency", "event_type", "licence_ok", "body", "content_hash", "ingest_ts")
      .write.mode("overwrite").saveAsTable(f"{CATALOG}.silver.documents"))
@@ -184,12 +202,14 @@ new_chunks = (spark.table(f"{CATALOG}.silver.documents").where("licence_ok")
         F.coalesce("event_type", F.lit("news")).alias("event_type"),
         F.col("c.token_count").alias("token_count")))
 
-# add only passages that are not in Gold yet, so only they are re-embedded
+# only new and changed passages are written, so only they are embedded again
 new_chunks.createOrReplaceTempView("new_chunks")
 spark.sql(f"""
     MERGE INTO {CATALOG}.gold.rag_chunks t
     USING new_chunks s ON t.chunk_id = s.chunk_id
+    WHEN MATCHED AND t.text <> s.text THEN UPDATE SET *
     WHEN NOT MATCHED THEN INSERT *
+    WHEN NOT MATCHED BY SOURCE THEN DELETE
 """)
 
 # ---- 3. Ask the index to pick up the new passages --------------------------
