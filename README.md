@@ -197,6 +197,8 @@ The copy is nightly rather than continuous because the register is small, at mos
 
 The copy does not delete anything from Lakebase. The day's rows stay there as well, so it is a copy, not a move.
 
+**What the Learning lab does with it.** As soon as the copy is finished, the same nightly job (22:20 UK) runs `src/desk/41_decision_outcome.sql`. It compares each recent decision with what the price did 1 hour and 4 hours later, and saves the score in `research.decision_outcome`. Moves that are not known yet are filled in on a later night. The lab also runs the backtests in `src/desk/50_backtest.py`, which read the Gold features and not the register. You start those yourself, because they have no schedule.
+
 **What happens next, overnight.** The RAG nightly job ([`src/rag/02b_decision_memory.sql`](src/rag/02b_decision_memory.sql)) takes yesterday's rows from `history.decision_cycle`, joins them with `research.decision_outcome`, and writes one short document per decision into `bronze.documents_raw`: what the decision was, how the price moved after 1 hour and 4 hours, and how many agents were right. These follow the normal path (silver → `gold.rag_chunks` → Delta Sync → AI Search index) and become the agents' memory. Two points:
 
 - RAG gets a summary, not everything. Individual votes, risk checks and orders stay in `history.*`.
