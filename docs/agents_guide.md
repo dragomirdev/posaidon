@@ -97,7 +97,7 @@ To run it every hour, click **Schedule** as in step 4 and enter the cron `0 20 *
 
 The EMA 5/8/13 strategy uses 5-minute candles and needs its own job. [The voting desk README](../voting-desk/README.md#schedule) has the settings.
 
-If you also run posaidon itself, its nightly job scores every decision and vote against the price 1 and 4 hours later, in `posaidon.research.decision_outcome`.
+If you also run posaidon itself, its nightly job scores every decision and vote against the price 1 and 4 hours later, in `posaidon.research.decision_outcome`. It then gives the agents that were right a little more voting weight. [The voting desk README](../voting-desk/README.md#the-learning-lab-adjusts-the-weights) explains the limits.
 
 **None of the 4 strategies passed its back-test.** Their proposals still go to the vote, labelled as not passed, so treat them as paper trades only. The rules and results are in [the voting desk README](../voting-desk/README.md#the-strategy-desk).
 

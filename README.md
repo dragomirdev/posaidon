@@ -201,6 +201,8 @@ The copy does not delete anything from Lakebase. The day's rows stay there as we
 
 **The voting desk is scored too.** Its register holds only approved trades, so the last step, `src/desk/42_voting_desk_outcomes.py`, copies every decision and the agents' final votes from the `voting_desk` tables, including trades the agents turned down. It measures from the last 5-minute close before the decision. These scores say whether the price went the agents' way, not what the trade earned: they ignore its stop, target and trailing stop. Without a voting desk the step does nothing.
 
+**Then the lab learns from the scores, a little each night.** `src/desk/43_adjust_weights.py` gives voting desk agents that were right more often slightly more voting weight, and the others slightly less: at most 0.05 a day, and always between 0.5 and 1.5. It never changes a strategy's rules or a risk limit. [How it works](voting-desk/README.md#the-learning-lab-adjusts-the-weights).
+
 The lab also runs the backtests in `src/desk/50_backtest.py`, which read the Gold features and not the register. You start those yourself, because they have no schedule.
 
 **What happens next, overnight.** The RAG nightly job ([`src/rag/02b_decision_memory.sql`](src/rag/02b_decision_memory.sql)) takes yesterday's rows from `history.decision_cycle`, joins them with `research.decision_outcome`, and writes one short document per decision into `bronze.documents_raw`: what the decision was, how the price moved after 1 hour and 4 hours, and how many agents were right. These follow the normal path (silver → `gold.rag_chunks` → Delta Sync → AI Search index) and become the agents' memory. Two points:
@@ -588,7 +590,7 @@ Ways to save quota: stay on `1h` bars, pause `posaidon-rag-ingest`, keep one vot
 | 14:00 | `posaidon-desk-morning`: starts the three apps (risk, desk MCP, RAG MCP), syncs `strategy_live` |
 | 14:25 | `posaidon-rag-prefetch`: event context for the session (RAG) |
 | 14:30–22:00 | `posaidon-desk-cycle`: once per bar — bars, features, sync, decision |
-| 22:20 | `posaidon-desk-nightly`: prices refreshed, register copied to Delta, outcomes computed, voting desk scored |
+| 22:20 | `posaidon-desk-nightly`: prices refreshed, register copied to Delta, outcomes computed, voting desk scored and its agents' weights adjusted |
 | 23:30 | `posaidon-rag-nightly`: decision memory, re-index, evaluation |
 | next morning | Open the **Posaidon desk** dashboard |
 

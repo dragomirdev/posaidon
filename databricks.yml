@@ -190,6 +190,11 @@ resources:
           depends_on: [{task_key: outcomes}, {task_key: bars_5m}]
           notebook_task:
             notebook_path: ./src/desk/42_voting_desk_outcomes.py
+        - task_key: adjust_weights              # the lab's daily step: agents that were right get a little more weight
+          depends_on: [{task_key: voting_desk_outcomes}]
+          notebook_task:
+            notebook_path: ./src/desk/43_adjust_weights.py
+            base_parameters: {apply: "yes"}     # no = only write the report
 
     # ---- On demand: switch timeframe, check the network, register, ... -----
     model_endpoints:

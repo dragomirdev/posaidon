@@ -33,7 +33,7 @@ A trade is also refused when the FX market is closed, the calendar is stale, or 
   Market Regime and Event Calendar do see the trade, because they judge its fit and timing.
 - **A clear calendar is not a vote in favour.** The Event Calendar agent can only vote against, or stay neutral.
 - **The Chief Trader is code**, because it only does arithmetic.
-- **Every agent has a weight of 1** until the Post-Trade Analyst exists. Set your own in `agent_weights`.
+- **Every agent starts with a weight of 1.** The Learning lab then adjusts the weights a little each night, see below.
 
 ## Models
 
@@ -151,6 +151,24 @@ less than 3 months of prices. All proposals still go to the vote, labelled
   `ema_5_8_13` keeps to its limits on open trades and daily loss.
 - TR-007, the trailing stop, is still pending in Part 1. Only `ema_5_8_13` uses one. The 2% daily loss limit (TR-008) is applied to paper trades.
 - Carry, momentum after data surprises, and correlation from Part 2 are not built.
+
+## The Learning lab adjusts the weights
+
+If you run posaidon's nightly job, its last step (`src/desk/43_adjust_weights.py`, rules in `voting_desk/learn.py`) compares each
+agent's final votes with the price 4 hours later. An agent that is right more than half the time gains weight, and one that is
+right less often loses some. The next vote uses the new weights.
+
+- A weight moves by at most 0.05 a day and stays between 0.5 and 1.5, so no agent is silenced or takes over.
+- Every agent starts with 20 imaginary cases, half of them right, so a few lucky votes change little.
+- Votes within the same 4 hours count as 1 case, because they share the same price move. Moves of 2 pips or less are not counted,
+  nor are trial trades you ask for by hand.
+- The Event Calendar agent keeps its weight, because a price move cannot mark its view on timing.
+- Every change is a new row in `agent_weights` with its reason, and `lab_reports` has a summary for each day.
+- To set a weight yourself, add a row. Outside 0.5 to 1.5 the lab leaves it alone. To stop the lab, set its `apply` parameter to `no`.
+
+It does not change a strategy's rules, the thresholds or the risk limits. Those stay with you. Early changes are mostly chance:
+it takes weeks of decisions before a weight says much about an agent. The lab shows whether an agent followed the price, not whether
+the trades made money.
 
 ## Known limits
 
