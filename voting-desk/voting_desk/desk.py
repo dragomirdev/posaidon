@@ -67,6 +67,8 @@ def run(store, llm, proposal: Proposal | None = None, direction: str | None = No
         progress("Round 1: the agents are voting")
         round1 = list(pool.map(first, VOTERS))
         warnings = [w for e in evidence.values() for w in e.warnings]
+        if "back-test not passed" in proposal.strategy:
+            warnings.append("This strategy has not passed its back-test. Treat the decision as paper only")
         challenge, round2 = None, round1
         # No quorum means no trade, whatever the Challenger says, so save the model calls.
         if sum(not v.abstained for v in round1) >= 5:

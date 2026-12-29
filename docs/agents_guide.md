@@ -5,7 +5,7 @@ This is the code for the Intelligence Desk in Part 2 of the series, [When the AI
 | Folder | What it is | Uses AI? | Where you see it in Databricks |
 |---|---|---|---|
 | [`intelligence-desk/`](../intelligence-desk) | 9 agents that collect public data into one Bronze table | No, plain code | **Jobs & Pipelines**, and the tables in **Catalog** |
-| [`voting-desk/`](../voting-desk) | 9 AI agents that read that table and vote on a GBP/USD trade | Yes, open models hosted by Databricks | A notebook, or an app on the **Agents** page |
+| [`voting-desk/`](../voting-desk) | 9 AI agents that read that table and vote on a GBP/USD trade, and 3 strategies that propose trades | The votes do, with open models hosted by Databricks. The strategies are plain rules | A notebook, or an app on the **Agents** page |
 
 They can be used on their own. They do not feed the Posaidon decision cycle, and its risk service does not check their votes. Neither half can place an order.
 
@@ -77,7 +77,19 @@ FROM posaidon.voting_desk.votes
 WHERE decision_id = '<decision_id from the decisions table>' ORDER BY round, agent;
 ```
 
-## Step 6. Optional: put the agents on the Agents page
+## Step 6. Let the strategies propose trades
+
+In step 5 you choose the direction. Here 3 rule-based strategies look for a trade themselves, and the agents vote on it.
+
+1. In `voting-desk` open the notebook `propose_and_vote`.
+2. **The first time, set `review` to `yes`.** This back-tests the strategies and saves the result in `strategy_reviews`. Repeat it about once a month.
+3. Press **Run all**, a few minutes after an hour closes on a weekday and after the Bronze load.
+
+Most runs find no signal, which is normal. A signal older than 1 hour is dropped.
+
+**None of the 3 strategies passed its back-test.** Their proposals still go to the vote, labelled as not passed, so treat them as paper trades only. The rules and results are in [the voting desk README](../voting-desk/README.md#the-strategy-desk).
+
+## Step 7. Optional: put the agents on the Agents page
 
 This installs the voting desk as an app with its own web page.
 
@@ -118,4 +130,4 @@ For the GDELT sources, put `gdelt_news+gdelt_tone` in the notebook's `enable` bo
 
 ## Before you rely on it
 
-This is a demonstration, not financial advice. The voting thresholds have not been back-tested, the AI agents can misread evidence or lean the other way on a second run, and Yahoo prices are for study only. The full disclaimer is in the [main README](../README.md#15-disclaimer-and-trademarks).
+This is a demonstration, not financial advice. No strategy passed its back-test, the voting thresholds have not been back-tested, the AI agents can misread evidence or lean the other way on a second run, and Yahoo prices are for study only. The full disclaimer is in the [main README](../README.md#15-disclaimer-and-trademarks).

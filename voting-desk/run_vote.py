@@ -25,6 +25,11 @@ def main() -> int:
     if a.direction:
         print(as_text(run(store, llm, direction=a.direction)))
         return 0
+    return 1 if vote_on_waiting(store, llm) else 0
+
+
+def vote_on_waiting(store, llm) -> int:
+    """Votes on every fresh proposal without a decision. Returns how many failed."""
     waiting, failed = store.pending(), 0
     print(f"{len(waiting)} proposal(s) waiting")
     for row in waiting:
@@ -37,7 +42,7 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001 - one bad proposal must not stop the rest
             failed += 1
             print(f"proposal {row['proposal_id']} failed: {type(e).__name__}: {e}")
-    return 1 if failed else 0
+    return failed
 
 
 if __name__ == "__main__":

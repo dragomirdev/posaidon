@@ -50,7 +50,7 @@ Copy this folder to your workspace, put your schemas in `app.yaml`, then:
     pip install -U databricks-sdk
     python install.py --bronze posaidon.bronze --desk posaidon.voting_desk --source /Workspace/Users/you@example.com/voting-desk
 
-This creates 4 tables and the app `agent-bricks-voting-desk`. The Agents page lists apps whose name starts with `agent-`.
+This creates 5 tables and the app `agent-bricks-voting-desk`. The Agents page lists apps whose name starts with `agent-`.
 The app may read the 2 Bronze tables and write to `votes` and `decisions`, and gets nothing else.
 On the Free Edition an app stops after 24 hours. Press Start on its page to use it again.
 
@@ -58,11 +58,48 @@ On the Free Edition an app stops after 24 hours. Press Start on its page to use 
 
 - **Page:** open the app, press Authorize the first time, and ask about a long or a short trade.
 - **As an agent:** `POST /invocations` with `{"input": [{"role": "user", "content": "What about a long trade?"}]}`.
-- **From a strategy:** add a row to `proposals` with status `pending`, then run
-  `python run_vote.py --bronze ... --desk ... --warehouse ID`. Proposals older than 1 hour are ignored. This route has
-  not been tried with a real proposal yet.
+- **From the Strategy desk:** see below. To vote on proposals you add by hand, put a row in `proposals` with status
+  `pending`, then run `python run_vote.py --bronze ... --desk ... --warehouse ID`. Proposals older than 1 hour are ignored.
 
 Every vote, reason and line of evidence is kept in `votes` and `decisions`.
+
+## The Strategy desk
+
+3 strategies in `strategy_desk/` read GBP/USD bars and write proposals with an entry, stop, target and reason. They are
+plain rules with no AI model, so the same code can be back-tested. The AI part is the vote that follows.
+
+| Strategy | Rules | Closes after |
+|---|---|---|
+| `trend_ema_adx`, 4h | The BUY conditions from Part 1 (price, EMA 20, 50 and 200 in order, ADX over 25, +DI over -DI, ROC over 0, RSI 50 to 70), mirrored for shorts. Stop 2 ATR, target 1:2. | 120 hours |
+| `range_mean_reversion`, 4h | ADX under 20 and a close outside the Bollinger band (20, 2) with RSI under 35 or over 65. Stop 1.5 ATR, target the 20-bar average, at least 1:1. | 48 hours |
+| `london_breakout`, 1h | First hourly close between 07:00 and 10:00 London time outside the overnight range. Stop on the other side, target 1:2. | 12 hours |
+
+Run it a few minutes after an hour closes, on weekdays, after the Bronze load:
+
+    python run_strategies.py --bronze posaidon.bronze --desk posaidon.voting_desk --warehouse ID
+
+The first run needs `--review`, which creates `strategy_reviews` and saves a back-test of each strategy. Repeat it about once
+a month. A signal older than 1 hour is dropped, and running twice in the same hour adds nothing twice.
+
+### Back-test, 14 March 2024 to 28 December 2026
+
+Hourly Yahoo bars, 2 pips of cost per trade (1.5 spread, 0.5 slippage). R is the amount risked on one trade.
+
+| Strategy | Trades | Won | Average per trade | Net pips | Worst fall | Gate |
+|---|---|---|---|---|---|---|
+| `trend_ema_adx` | 173 | 36% | -0.129 R | -1,056 | 30.7 R | not passed |
+| `range_mean_reversion` | 53 | 43% | +0.003 R | +108 | 7.7 R | not passed |
+| `london_breakout` | 548 | 47% | +0.042 R | +333 | 20.0 R | not passed |
+
+**No strategy has a proven edge.** The gate needs 100 trades, a profit in both halves of the period, and a result unlikely to
+be luck (t of at least 2). The London breakout reached 0.87. Its proposals and the others still go to the vote, labelled
+"back-test not passed", and every such decision carries a paper-only warning.
+
+- The rule numbers were fixed before the first test and not tuned. Trying many settings on the same data would find a
+  winner by chance, so test any new version on later data too.
+- The back-test skips the news filter, the votes and overnight financing. Overlapping trades are counted separately.
+- TR-007, the trailing stop, is still pending in Part 1 and is not used. The 2% daily loss limit belongs to the risk layer.
+- Carry, momentum after data surprises, and correlation from Part 2 are not built.
 
 ## Known limits
 
@@ -70,7 +107,7 @@ Every vote, reason and line of evidence is kept in `votes` and `decisions`.
   them. Every decision carries that warning.
 - **The agents are not fully repeatable.** On mixed evidence, the same agent can lean the other way on the next run.
 - **They can misread evidence,** and a score can contradict its own written reason. Check the cited lines before you trust a reason.
-- **Nothing here has been back-tested.** The thresholds are the starting guesses from Part 2.
+- **The votes have not been back-tested.** The thresholds are the starting guesses from Part 2.
 - Yahoo prices are for study. Take trading prices from your broker.
 
 ## Tests

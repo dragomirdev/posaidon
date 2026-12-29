@@ -17,6 +17,9 @@ TABLES = {
     "decisions": """decision_id STRING, proposal_id STRING, decided_at TIMESTAMP, outcome STRING, reason STRING, score DOUBLE,
         agreement DOUBLE, voters INT, exit_by TIMESTAMP, challenge STRING, challenge_severity STRING, warnings STRING,
         direction STRING, entry DOUBLE, stop DOUBLE, target DOUBLE, strategy STRING, full_record STRING""",
+    "strategy_reviews": """strategy STRING, version INT, status STRING, why STRING, first_bar TIMESTAMP, last_bar TIMESTAMP,
+        cost_pips DOUBLE, trades INT, win_rate DOUBLE, avg_r DOUBLE, t_stat DOUBLE, net_pips DOUBLE, max_drawdown_r DOUBLE,
+        first_half_avg_r DOUBLE, second_half_avg_r DOUBLE, reviewed_at TIMESTAMP""",
     "agent_weights": "agent STRING, weight DOUBLE, set_at TIMESTAMP, reason STRING",
 }
 
