@@ -26,7 +26,7 @@
 <g transform="translate(0,140)">
 <rect x="40" y="118" width="330" height="394" rx="14" fill="#F6F7F9" stroke="#9AA4B2" stroke-width="1.5"/>
 <text x="58" y="148" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="800" fill="#5B6475" text-anchor="start">DATA SOURCES</text>
-<text x="352" y="148" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="600" fill="#5B6475" text-anchor="end">9 data agents</text>
+<text x="352" y="148" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="600" fill="#5B6475" text-anchor="end">Intelligence desk</text>
 <rect x="58" y="164" width="294" height="30" rx="15" fill="#FFFFFF" stroke="#9AA4B2" stroke-width="1.2"/>
 <text x="205" y="184" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="500" fill="#14213D" text-anchor="middle">Market sentiment · VIX, gold, CFTC</text>
 <rect x="58" y="201" width="294" height="30" rx="15" fill="#FFFFFF" stroke="#9AA4B2" stroke-width="1.2"/>
@@ -166,9 +166,10 @@
 <rect x="40" y="1225" width="1280" height="210" rx="20" fill="#EAF1FB" stroke="#1D4ED8" stroke-width="2.5"/>
 <text x="1300" y="1257" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="16" font-weight="800" fill="#1D4ED8" text-anchor="end">DECISION SERVICE · every bar (5m–1d)</text>
 <rect x="60" y="1275" width="280" height="125" rx="12" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
-<text x="76" y="1307" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="17" font-weight="700" fill="#14213D" text-anchor="start">1  Rule engine</text>
-<text x="76" y="1335" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">EMA stack → candidate; stop,</text>
-<text x="76" y="1357" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">target, trailing (v4: 2.5 × ATR)</text>
+<text x="76" y="1307" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="17" font-weight="700" fill="#14213D" text-anchor="start">1  Strategy desk</text>
+<text x="76" y="1335" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Rule engine: EMA stack →</text>
+<text x="76" y="1357" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">candidate; stop (v4: 2.5 × ATR),</text>
+<text x="76" y="1379" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">target, trailing stop</text>
 <path d="M340,1337 H376" fill="none" stroke="#1D4ED8" stroke-width="2.5" marker-end="url(#ah)"/>
 <rect x="380" y="1275" width="280" height="125" rx="12" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
 <text x="396" y="1307" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="17" font-weight="700" fill="#14213D" text-anchor="start">2  AI agents vote</text>
@@ -195,8 +196,8 @@
 <path d="M1300,1337 H1380 V805 H1324" fill="none" stroke="#1D4ED8" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#ah)"/>
 <text x="1372" y="1200" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="600" fill="#1D4ED8" text-anchor="middle" transform="rotate(-90 1372 1200)">record</text>
 <rect x="40" y="1475" width="300" height="120" rx="14" fill="#F6F7F9" stroke="#5B6475" stroke-width="2"/>
-<text x="56" y="1504" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Broker API</text>
-<text x="56" y="1527" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#5B6475" text-anchor="start">paper account first</text>
+<text x="56" y="1504" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Execution desk</text>
+<text x="56" y="1527" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#5B6475" text-anchor="start">Broker API · paper account first</text>
 <text x="56" y="1553" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Orders and fills</text>
 <rect x="360" y="1475" width="300" height="120" rx="14" fill="#FFF6E5" stroke="#B45309" stroke-width="2"/>
 <text x="376" y="1504" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Human</text>
@@ -205,8 +206,8 @@
 <path d="M190,1435 V1471" fill="none" stroke="#14213D" stroke-width="2.5" marker-end="url(#ah)"/>
 <path d="M510,1435 V1471" fill="none" stroke="#14213D" stroke-width="2.5" marker-end="url(#ah)"/>
 <rect x="700" y="1475" width="620" height="140" rx="14" fill="#FDECEA" stroke="#B42318" stroke-width="2"/>
-<text x="716" y="1504" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Independent risk service</text>
-<text x="716" y="1527" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#B42318" text-anchor="start">own app posaidon-risk · own Lakebase role</text>
+<text x="716" y="1504" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Risk layer</text>
+<text x="716" y="1527" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#B42318" text-anchor="start">Independent risk service · app posaidon-risk</text>
 <text x="716" y="1553" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Rules in code, no human in the loop: daily-loss limits 1% · 2% · 3%,</text>
 <text x="716" y="1574" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">can veto any trade. Only writer of risk_check;</text>
 <text x="716" y="1595" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">no answer means no trade (fails closed)</text>

@@ -44,7 +44,17 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 
 ## 1. How it works
 
-The full architecture is in [the diagram at the top of this page](#posaidon--an-ai-trading-desk-on-databricks).
+The full architecture is in [the diagram at the top of this page](#posaidon--an-ai-trading-desk-on-databricks). It uses the desk names from Part 2 of the series:
+
+| Desk in the diagram | What it is in this repository |
+|---|---|
+| **Intelligence desk** | The 9 data agents in [`intelligence-desk/`](intelligence-desk). The desk below also has its own collectors: `10_bars_ingest.py` for prices and `src/rag/02_collect.py` for documents |
+| **Strategy desk** | The rule engine, `src/desk/rules.py` |
+| **Decision desk** | Combines the AI votes in `src/desk/30_decision_cycle.py` |
+| **Risk layer** | The [independent risk service](#12-the-independent-risk-service), the app `posaidon-risk` |
+| **Execution desk** | The broker API, in paper mode, `src/desk/broker.py` |
+
+The separate [voting desk](voting-desk) from Part 2 has its own strategies and its own vote. It is not shown in the diagram.
 
 - **Lakehouse (Delta Lake + Unity Catalog)**, catalog `posaidon`: market data, features, strategy versions, history and research.
 - **Lakebase (managed PostgreSQL)**, schema `trading_live`: the live session — decisions, votes, risk checks, orders and positions. The register is append-only, enforced by database triggers.
@@ -58,7 +68,7 @@ The full architecture is in [the diagram at the top of this page](#posaidon--an-
 
 Every bar of the chosen timeframe (once an hour by default, between 14:30 and 22:00 UK), the job `posaidon-desk-cycle` runs the four steps of the **decision service** at the bottom of the diagram, below RAG serving.
 
-#### Step 1 — the rule engine (plain code, no AI)
+#### Step 1 — the Strategy desk: a rule engine (plain code, no AI)
 
 The rule engine (`src/desk/rules.py`, called from `30_decision_cycle.py`) reads two synced tables from Lakebase with an ordinary **SQL query** — this is the arrow labelled *SQL read*:
 
@@ -116,7 +126,7 @@ To create an agent voter: build an agent in the Databricks workspace (for exampl
 #### Steps 3 and 4 — decision desk and record
 
 - **Decision desk:** trades only if every voter answered, every vote agrees with the candidate's side, and the average confidence is at least 0.6. One HOLD or one opposite vote means no trade.
-- **Independent risk service:** checks today's loss against the 1%, 2% and 3% limits and can veto any trade — see [1.2](#12-the-independent-risk-service) for how it works and why the desk cannot get round it.
+- **Risk layer (independent risk service):** checks today's loss against the 1%, 2% and 3% limits and can veto any trade — see [1.2](#12-the-independent-risk-service) for how it works and why the desk cannot get round it.
 - **Record:** the decision, every vote, the risk check, the paper order and the position are written to the Lakebase register (append-only). After 22:00 they are copied to `history.*` in Delta, where the dashboard and the research jobs read them.
 
 ### 1.2 The independent risk service
