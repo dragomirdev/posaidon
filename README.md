@@ -2,7 +2,7 @@
 
 Posaidon is an experimental, multi-agent trading desk for **GBP/USD**, built entirely on the Databricks™ platform and designed to run on the **free Databricks account (Free Edition)**. A rule engine proposes a trade, one or more AI models vote **BUY, SELL or HOLD**, a risk service has the final word, and every decision, vote and trade is recorded so it can be explained later.
 
-![Posaidon architecture: 9 data sources, Lakehouse, Lakebase, decision service, RAG knowledge layer and AI/BI dashboard](docs/posaidon_architecture.png)
+![Posaidon architecture: 9 AI agents and their data sources, Lakehouse, Lakebase, decision service, RAG knowledge layer and AI/BI dashboard](docs/posaidon_architecture.png)
 
 *The full architecture (Parts 2 and 6–8). An editable vector version is in [`docs/posaidon_architecture.svg`](docs/posaidon_architecture.svg).*
 
