@@ -66,7 +66,7 @@ Every vote, reason and line of evidence is kept in `votes` and `decisions`.
 
 ## The Strategy desk
 
-3 strategies in `strategy_desk/` read GBP/USD bars and write proposals with an entry, stop, target and reason. They are
+4 strategies in `strategy_desk/` read GBP/USD bars and write proposals with an entry, stop, target and reason. They are
 plain rules with no AI model, so the same code can be back-tested. The AI part is the vote that follows.
 
 | Strategy | Rules | Closes after |
@@ -74,6 +74,11 @@ plain rules with no AI model, so the same code can be back-tested. The AI part i
 | `trend_ema_adx`, 4h | The BUY conditions from Part 1 (price, EMA 20, 50 and 200 in order, ADX over 25, +DI over -DI, ROC over 0, RSI 50 to 70), mirrored for shorts. Stop 2 ATR, target 1:2. | 120 hours |
 | `range_mean_reversion`, 4h | ADX under 20 and a close outside the Bollinger band (20, 2) with RSI under 35 or over 65. Stop 1.5 ATR, target the 20-bar average, at least 1:1. | 48 hours |
 | `london_breakout`, 1h | First hourly close between 07:00 and 10:00 London time outside the overnight range. Stop on the other side, target 1:2. | 12 hours |
+| `ema_5_8_13`, 1h | posaidon's own strategy, version 4: EMA 5, 8 and 13 newly in order during the New York session, and not on a breakout bar. Stop 2.5 ATR, target 35 pips, trailing stop. | end of the session |
+
+`ema_5_8_13` has no rules of its own: it calls `src/desk/rules.py` with `strategies/gbpusd_ema_5_8_13_v4_1h.yaml`, so it always
+matches posaidon's desk. Version 3 is for 5-minute bars and does not fit an hourly job. Copy the whole repository, not only this
+folder, or those files are missing.
 
 Run it a few minutes after an hour closes, on weekdays, after the Bronze load:
 
@@ -86,7 +91,7 @@ a month. A signal older than 1 hour is dropped, and running twice in the same ho
 
 Signals expire after 1 hour, so run it every hour. In Databricks, create a job with one Python script task: source Workspace,
 path `run_strategies.py` in this folder, the 3 parameters above, and a serverless environment with `databricks-sdk>=0.180`,
-`pandas>=2.2` and `requests`. Cron `0 20 * ? * MON-FRI`, time zone Europe/London, at most 1 run at a time. That is 10 minutes
+`pandas>=2.2`, `requests` and `pyyaml`. Cron `0 20 * ? * MON-FRI`, time zone Europe/London, at most 1 run at a time. That is 10 minutes
 after the hourly Bronze load. A run with no signal calls no model and takes under a minute.
 
 ### Paper trades

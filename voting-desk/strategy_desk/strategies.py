@@ -1,6 +1,7 @@
 """The strategy agents. Each turns finished price bars into signals. Plain rules, no AI model, so they can be back-tested.
 
-The numbers are the usual textbook ones or come from Part 1. They were fixed before the first back-test and not tuned.
+The numbers are the usual textbook ones, or come from Part 1 or, for EMA 5/8/13, from posaidon's own strategy file. They were
+fixed before the first back-test and not tuned.
 """
 from __future__ import annotations
 
@@ -9,17 +10,10 @@ from typing import Callable
 
 import pandas as pd
 
+from . import ema_5_8_13
 from .bars import HOUR, indicators, to_4h
-
-
-@dataclass(frozen=True)
-class Signal:
-    at: pd.Timestamp          # the moment the signal bar closed (UTC)
-    direction: str            # long | short
-    entry: float              # that bar's close
-    stop: float
-    target: float
-    reasoning: str
+from .exits import fixed
+from .signal import Signal
 
 
 @dataclass(frozen=True)
@@ -30,6 +24,8 @@ class Strategy:
     hold_hours: int           # open-market hours before the trade is closed anyway
     rules: str
     signals: Callable[[pd.DataFrame], list[Signal]]
+    exit: Callable = fixed    # how an open trade ends; see exits.py
+    over: Callable = lambda now: False      # True when a trade must not stay open at this time
 
 
 def trend(hourly: pd.DataFrame) -> list[Signal]:
@@ -97,4 +93,7 @@ STRATEGIES = [
              "ATR, target the 20-bar average, at least 1:1", mean_reversion),
     Strategy("london_breakout", 1, "1h", 12, "First hourly close outside the 00-07 London range, 07-10 London; stop at "
              "the other side, target 1:2, one trade a day", london_breakout),
+    Strategy("ema_5_8_13", ema_5_8_13.PARAMS["version"], "1h", 7, "posaidon's own rules: fresh EMA 5/8/13 order in the New York "
+             "session, not on a breakout bar; stop 2.5 ATR, target 35 pips, trailing stop, closed at the end of the session",
+             ema_5_8_13.signals, ema_5_8_13.exit_, ema_5_8_13.session_over),
 ]

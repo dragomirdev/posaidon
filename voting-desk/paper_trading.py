@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from strategy_desk.bars import HOUR, last_price
-from strategy_desk.strategies import STRATEGIES
+from strategy_desk.strategies import STRATEGIES, Strategy
 from voting_desk.evidence import market_open
 from voting_desk.store import _time
 
@@ -44,26 +44,22 @@ def size(entry: Decimal, stop: Decimal) -> int:
     return min(MAX_UNITS, int(EQUITY * RISK_PER_TRADE / (abs(entry - stop) + SIDE_COST)))
 
 
-def exit_of(pos: dict, hourly: pd.DataFrame, hold_hours: int, exit_by: datetime | None, price: Decimal,
+def exit_of(pos: dict, hourly: pd.DataFrame, strategy: Strategy, exit_by: datetime | None, price: Decimal,
             now: datetime) -> tuple[Decimal, str] | None:
     """Where and why an open trade ends, or None. Bars count from the first full hour after it opened."""
     sign = 1 if pos["side"] == "BUY" else -1
-    stop, target = float(pos["stop_price"]), float(pos["target_price"])
     path = hourly[hourly.index >= pd.Timestamp(pos["opened_at"]).ceil("h")]
-    for i, (at, r) in enumerate(path.iterrows(), 1):
-        if exit_by and at + HOUR > exit_by:
-            break
-        worst, best = (r.low, r.high) if sign == 1 else (r.high, r.low)
-        if sign * (worst - stop) <= 0:
-            return d5(r.open if sign * (r.open - stop) < 0 else stop), "stop"      # a gap fills at the open
-        if sign * (best - target) >= 0:
-            return d5(target), "target"
-        if i >= hold_hours:
-            return d5(r.close), "time"
+    if exit_by:
+        path = path[path.index + HOUR <= exit_by]
+    done = strategy.exit(path, sign, *(float(pos[k]) for k in ("entry_price", "stop_price", "target_price")), strategy.hold_hours)
+    if done:
+        return d5(done[0]), done[1]
     if sign * (price - pos["stop_price"]) <= 0:
         return price, "stop"
     if exit_by and now >= exit_by:
         return price, "event"
+    if strategy.over(now):
+        return price, "end_of_session"
     return None
 
 
@@ -95,12 +91,12 @@ class PaperDesk:
         with self.conn.transaction():
             _, level = risk_service.refresh_day(self.conn, self.day, EQUITY, self.price)
         pos = self.open_trade()
-        hold = {s.name: s.hold_hours for s in STRATEGIES}
-        if not pos or pos["strategy_id"] not in hold:       # posaidon's own desk manages its own trades
+        ours = {s.name: s for s in STRATEGIES}
+        if not pos or pos["strategy_id"] not in ours:       # posaidon's own desk manages its own trades
             return
         got = self.store.sql(f"""SELECT date_format(exit_by, "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX") FROM {self.store.desk}.decisions
                                  WHERE decision_id = :id""", id=pos["cycle_id"].hex)
-        end = exit_of(pos, hourly, hold[pos["strategy_id"]], _time(got[0][0]) if got else None, self.price, self.now)
+        end = exit_of(pos, hourly, ours[pos["strategy_id"]], _time(got[0][0]) if got else None, self.price, self.now)
         if not end and level >= 3:
             end = self.price, "risk_halt"
         if not end:

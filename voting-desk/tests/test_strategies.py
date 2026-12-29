@@ -7,7 +7,8 @@ import pytest
 from strategy_desk.backtest import outcome, review, stats, trades
 from strategy_desk.bars import HOUR, clean, indicators, to_4h
 from strategy_desk.desk import save_proposals, save_reviews, scan
-from strategy_desk.strategies import STRATEGIES, Signal, london_breakout
+from strategy_desk.signal import Signal
+from strategy_desk.strategies import STRATEGIES, london_breakout
 from voting_desk.store import TABLES
 
 T0 = pd.Timestamp("2026-01-05", tz="UTC")       # a Monday, winter time
@@ -127,4 +128,29 @@ def test_saved_rows_fit_the_tables_and_are_not_repeated():
     assert any(p.strategy == "london_breakout v1 (back-test passed)" for p in found)
     assert save_proposals(store, found) == len(found) and save_proposals(store, found) == 0
     save_reviews(store, h)
-    assert len(store.rows["strategy_reviews"]) == 3
+    assert len(store.rows["strategy_reviews"]) == len(STRATEGIES)
+
+
+def test_ema_strategy_matches_posaidons_own_back_test():
+    """Every trade of rules.simulate() must be one of ours, with the same exit."""
+    from indicators import add_features
+    import rules
+    from strategy_desk import ema_5_8_13 as e
+    h = walk(3000, seed=4)
+    theirs = rules.simulate(add_features(h.rename_axis("bar_ts").reset_index(), "1h").to_dict("records"), e.PARAMS)
+    ours = {s.at - HOUR: s for s in e.signals(h)}
+    assert len(theirs) > 20
+    for t in theirs:
+        s = ours[t["entry_ts"]]
+        sign = 1 if t["side"] == "BUY" else -1
+        price, why, at = e.exit_(h[h.index >= s.at], sign, float(t["entry"]), s.stop, s.target, 7)
+        assert (at, price) == (t["exit_ts"], pytest.approx(float(t["exit"])))
+        assert why.replace("trailing_stop", "stop") == t["exit_reason"]
+
+
+def test_ema_trades_close_with_the_new_york_session():
+    from strategy_desk import ema_5_8_13 as e
+    t = trades(walk(3000, seed=4), next(s for s in STRATEGIES if s.name == "ema_5_8_13"))
+    hours = {x.tz_convert("America/New_York").hour for x in t["exit_at"]}
+    assert hours <= set(range(10, 17)) and "end_of_session" in set(t["why"])
+    assert e.session_over(datetime(2026, 1, 5, 22, 20, tzinfo=timezone.utc)) and not e.session_over(datetime(2026, 1, 5, 16, 20, tzinfo=timezone.utc))

@@ -6,15 +6,17 @@ import math
 import numpy as np
 import pandas as pd
 
-from .strategies import Signal, Strategy
+from .exits import fixed
+from .signal import Signal
+from .strategies import Strategy
 
 PIP = 0.0001
 COST_PIPS = 2.0      # per round trip: 1.5 pips spread (the figure in posaidon's config) + 0.5 slippage. An assumption.
 MIN_TRADES, MIN_T = 100, 2.0
 
 
-def outcome(hourly: pd.DataFrame, s: Signal, hold: int, cost_pips: float = COST_PIPS) -> dict | None:
-    """Enter at the next hour's open. If one hour touches both stop and target, count the stop."""
+def outcome(hourly: pd.DataFrame, s: Signal, hold: int, cost_pips: float = COST_PIPS, exit_=fixed) -> dict | None:
+    """Enter at the next hour's open, then leave by the strategy's own exit rule."""
     i = hourly.index.searchsorted(s.at)
     path = hourly.iloc[i:i + hold]
     if len(path) == 0:
@@ -23,27 +25,17 @@ def outcome(hourly: pd.DataFrame, s: Signal, hold: int, cost_pips: float = COST_
     risk = sign * (entry - s.stop)
     if risk <= 0 or sign * (s.target - entry) <= 0:
         return None                                  # the price had already gone past the stop or the target
-    exit_, why, end = None, "", None
-    for at, r in path.iterrows():
-        worst, best = (r.low, r.high) if sign == 1 else (r.high, r.low)
-        if sign * (worst - s.stop) <= 0:
-            exit_, why = (r.open if sign * (r.open - s.stop) < 0 else s.stop), "stop"    # a gap fills at the open
-        elif sign * (best - s.target) >= 0:
-            exit_, why = s.target, "target"
-        if why:
-            end = at
-            break
-    if not why:
-        if len(path) < hold:
-            return None                              # still open when the data ends
-        exit_, why, end = path["close"].iloc[-1], "time", path.index[-1]
-    pips = sign * (exit_ - entry) / PIP - cost_pips
-    return {"at": s.at, "direction": s.direction, "entry": entry, "exit": exit_, "exit_at": end, "why": why,
+    done = exit_(path, sign, entry, s.stop, s.target, hold)
+    if not done:
+        return None                                  # still open when the data ends
+    out, why, end = done
+    pips = sign * (out - entry) / PIP - cost_pips
+    return {"at": s.at, "direction": s.direction, "entry": entry, "exit": out, "exit_at": end, "why": why,
             "pips": pips, "r": pips * PIP / risk}
 
 
 def trades(hourly: pd.DataFrame, strategy: Strategy, cost_pips: float = COST_PIPS) -> pd.DataFrame:
-    done = [outcome(hourly, s, strategy.hold_hours, cost_pips) for s in strategy.signals(hourly)]
+    done = [outcome(hourly, s, strategy.hold_hours, cost_pips, strategy.exit) for s in strategy.signals(hourly)]
     return pd.DataFrame([t for t in done if t], columns=["at", "direction", "entry", "exit", "exit_at", "why", "pips", "r"])
 
 

@@ -188,3 +188,15 @@ def test_stale_price_stops_everything(monkeypatch, conn):
     monkeypatch.setattr(pt, "last_price", lambda: (1.28, NOW - timedelta(hours=1)))
     store = Store([trade()])
     assert pt.trade_on_paper(store, bars(QUIET), "h", "e") == 1 and not store.events and rows(conn, "position") == 0
+
+
+def test_ema_trade_closes_when_the_session_is_over(conn):
+    store = Store()
+    ema = next(s for s in pt.STRATEGIES if s.name == "ema_5_8_13")
+    desk(conn, store).open(trade(strategy=f"ema_5_8_13 v{ema.version} (x)"))
+    noon, evening = (datetime(2026, 1, 6, h, 20, tzinfo=timezone.utc) for h in (17, 22))        # 12:20 and 17:20 New York
+    conn.execute("UPDATE position SET opened_at = %s", (noon - timedelta(hours=1),))
+    none = bars(QUIET).iloc[:0].set_index(pd.DatetimeIndex([], tz="UTC"))
+    pos = desk(conn, store).open_trade()
+    assert pt.exit_of(pos, none, ema, None, D("1.28"), noon) is None
+    assert pt.exit_of(pos, none, ema, None, D("1.28"), evening) == (D("1.28"), "end_of_session")
