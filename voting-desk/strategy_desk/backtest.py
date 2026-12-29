@@ -1,4 +1,4 @@
-"""Back-test on past hourly bars, with costs, and the gate a strategy must pass."""
+"""Back-test on past bars, with costs, and the gate a strategy must pass."""
 from __future__ import annotations
 
 import math
@@ -16,9 +16,9 @@ MIN_TRADES, MIN_T = 100, 2.0
 
 
 def outcome(hourly: pd.DataFrame, s: Signal, hold: int, cost_pips: float = COST_PIPS, exit_=fixed) -> dict | None:
-    """Enter at the next hour's open, then leave by the strategy's own exit rule."""
+    """Enter at the next bar's open, then leave by the strategy's own exit rule."""
     i = hourly.index.searchsorted(s.at)
-    path = hourly.iloc[i:i + hold]
+    path = hourly.iloc[i:]
     if len(path) == 0:
         return None
     sign, entry = (1, path["open"].iloc[0]) if s.direction == "long" else (-1, path["open"].iloc[0])
@@ -36,7 +36,22 @@ def outcome(hourly: pd.DataFrame, s: Signal, hold: int, cost_pips: float = COST_
 
 def trades(hourly: pd.DataFrame, strategy: Strategy, cost_pips: float = COST_PIPS) -> pd.DataFrame:
     done = [outcome(hourly, s, strategy.hold_hours, cost_pips, strategy.exit) for s in strategy.signals(hourly)]
-    return pd.DataFrame([t for t in done if t], columns=["at", "direction", "entry", "exit", "exit_at", "why", "pips", "r"])
+    done = [t for t in done if t]
+    if strategy.day_limit_pips:
+        done = within_limits(done, strategy)
+    return pd.DataFrame(done, columns=["at", "direction", "entry", "exit", "exit_at", "why", "pips", "r"])
+
+
+def within_limits(done: list[dict], strategy: Strategy) -> list[dict]:
+    """Leaves out the trades that the limits on open trades, direction and daily loss would have stopped."""
+    kept = []
+    for t in done:
+        still_open = [k for k in kept if k["exit_at"] >= t["at"]]
+        today = sum(k["pips"] for k in kept if k["exit_at"] < t["at"] and k["exit_at"].date() == t["at"].date())
+        if len(still_open) < strategy.max_open and all(k["direction"] == t["direction"] for k in still_open) \
+                and today > -strategy.day_limit_pips:
+            kept.append(t)
+    return kept
 
 
 def stats(t: pd.DataFrame) -> dict:

@@ -1,6 +1,6 @@
 """The strategy agents. Each turns finished price bars into signals. Plain rules, no AI model, so they can be back-tested.
 
-The numbers are the usual textbook ones, or come from Part 1 or, for EMA 5/8/13, from posaidon's own strategy file. They were
+The numbers are the usual textbook ones, or come from Part 1. Those of EMA 5/8/13 are its author's. All were
 fixed before the first back-test and not tuned.
 """
 from __future__ import annotations
@@ -21,11 +21,15 @@ class Strategy:
     name: str
     version: int
     timeframe: str
-    hold_hours: int           # open-market hours before the trade is closed anyway
+    hold_hours: int           # open-market hours before the trade is closed anyway; for EMA 5/8/13 only a guide for the agents
     rules: str
     signals: Callable[[pd.DataFrame], list[Signal]]
     exit: Callable = fixed    # how an open trade ends; see exits.py
-    over: Callable = lambda now: False      # True when a trade must not stay open at this time
+    feed: str = "1h"          # the bars it reads: 1h or 5m
+    max_open: int = 1
+    day_limit_pips: float | None = None     # no new trade once the day's closed trades have lost this much
+    news_minutes: int = 0     # propose nothing this close to a major event. The vote has its own 15 minutes.
+    closes_before_news: bool = True
 
 
 def trend(hourly: pd.DataFrame) -> list[Signal]:
@@ -93,7 +97,8 @@ STRATEGIES = [
              "ATR, target the 20-bar average, at least 1:1", mean_reversion),
     Strategy("london_breakout", 1, "1h", 12, "First hourly close outside the 00-07 London range, 07-10 London; stop at "
              "the other side, target 1:2, one trade a day", london_breakout),
-    Strategy("ema_5_8_13", ema_5_8_13.PARAMS["version"], "1h", 7, "posaidon's own rules: fresh EMA 5/8/13 order in the New York "
-             "session, not on a breakout bar; stop 2.5 ATR, target 35 pips, trailing stop, closed at the end of the session",
-             ema_5_8_13.signals, ema_5_8_13.exit_, ema_5_8_13.session_over),
+    Strategy("ema_5_8_13", 5, "5m", 48, "First whole candle above or below EMA 5/8/13, closing 07:00-17:00 UTC, not beyond the last "
+             "15 candles; stop 2.5 ATR but at least 35 pips, target 35, trailing stop from 20; no trade within 30 minutes of "
+             "major news or after losing 120 pips in a day", ema_5_8_13.signals, ema_5_8_13.exit_, feed="5m", max_open=3,
+             day_limit_pips=120, news_minutes=30, closes_before_news=False),
 ]

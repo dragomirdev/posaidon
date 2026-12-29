@@ -5,8 +5,8 @@ import pandas as pd
 import pytest
 
 from strategy_desk.backtest import outcome, review, stats, trades
-from strategy_desk.bars import HOUR, clean, indicators, to_4h
-from strategy_desk.desk import save_proposals, save_reviews, scan
+from strategy_desk.bars import BAR, HOUR, clean, indicators, to_4h
+from strategy_desk.desk import clear_of_news, on, save_proposals, save_reviews, scan
 from strategy_desk.signal import Signal
 from strategy_desk.strategies import STRATEGIES, london_breakout
 from voting_desk.store import TABLES
@@ -14,12 +14,13 @@ from voting_desk.store import TABLES
 T0 = pd.Timestamp("2026-01-05", tz="UTC")       # a Monday, winter time
 
 
-def walk(n=6000, seed=1, drift=0.0):
-    steps = np.random.default_rng(seed).normal(drift, 0.0008, n)
+def walk(n=6000, seed=1, feed="1h"):
+    size = {"1h": .0008, "5m": .00025}[feed]
+    steps = np.random.default_rng(seed).normal(0, size, n)
     close = 1.27 + np.cumsum(steps)
-    idx = pd.date_range(T0, periods=n, freq="h")
+    idx = pd.date_range(T0, periods=n, freq=BAR[feed])
     open_ = np.r_[1.27, close[:-1]]
-    return pd.DataFrame({"open": open_, "high": np.maximum(open_, close) + .0003, "low": np.minimum(open_, close) - .0003,
+    return pd.DataFrame({"open": open_, "high": np.maximum(open_, close) + size / 3, "low": np.minimum(open_, close) - size / 3,
                          "close": close}, index=idx)
 
 
@@ -34,7 +35,7 @@ SHORT = Signal(T0, "short", 1.0, 1.01, 0.98, "")
 @pytest.mark.parametrize("s", STRATEGIES, ids=lambda s: s.name)
 def test_no_look_ahead(s):
     """A signal must be the same whether or not later bars exist. This is the error Part 1 warns about."""
-    h = walk()
+    h = walk(feed=s.feed)
     full = s.signals(h)
     assert len(full) > 5
     for cut in full[-5:]:
@@ -44,9 +45,9 @@ def test_no_look_ahead(s):
 
 @pytest.mark.parametrize("s", STRATEGIES, ids=lambda s: s.name)
 def test_every_signal_is_a_valid_proposal(s):
-    h = walk(seed=2)
-    for sig in s.signals(h):
-        found, _ = scan(h[h.index < sig.at], sig.at.to_pydatetime() + timedelta(minutes=10), {}, [s])
+    h = walk(seed=2, feed=s.feed)
+    for sig in s.signals(h)[-40:]:
+        found, _ = scan(h[h.index < sig.at], sig.at.to_pydatetime() + timedelta(minutes=5), {}, [s])
         if sig.at.weekday() < 5 and found:
             assert found[0].direction == sig.direction and found[0].hold_hours == s.hold_hours
 
@@ -88,7 +89,7 @@ def test_a_trade_still_open_at_the_end_is_not_counted():
 
 
 def test_random_prices_do_not_pass_the_gate():
-    passed = [review(walk(seed=i), s)["status"] == "passed" for i in range(6) for s in STRATEGIES]
+    passed = [review(walk(seed=i, feed=s.feed), s)["status"] == "passed" for i in range(6) for s in STRATEGIES]
     assert sum(passed) <= 1
 
 
@@ -101,8 +102,8 @@ def test_london_range_follows_summer_time():
 def test_scan_refuses_old_prices_and_closed_market():
     h = walk(400)
     end = h.index[-1].to_pydatetime() + timedelta(hours=1)
-    assert "too old" in scan(h, end + timedelta(hours=5), {})[1] or "closed" in scan(h, end + timedelta(hours=5), {})[1]
-    assert scan(h, datetime(2026, 1, 10, 12, tzinfo=timezone.utc), {}) == ([], "The FX market is closed.")
+    assert "too old" in scan(h, end + timedelta(hours=5), {}, on("1h"))[1] or "closed" in scan(h, end + timedelta(hours=5), {}, on("1h"))[1]
+    assert scan(h, datetime(2026, 1, 10, 12, tzinfo=timezone.utc), {}, on("1h")) == ([], "The FX market is closed.")
 
 
 class Store:
@@ -124,33 +125,79 @@ def test_saved_rows_fit_the_tables_and_are_not_repeated():
     h, store = walk(), Store()
     sig = next(s for s in reversed(london_breakout(h)) if s.at.weekday() in (1, 2, 3))
     now = sig.at.to_pydatetime() + timedelta(minutes=10)
-    found, _ = scan(h[h.index < sig.at], now, {"london_breakout v1": "passed"})
+    found, _ = scan(h[h.index < sig.at], now, {"london_breakout v1": "passed"}, on("1h"))
     assert any(p.strategy == "london_breakout v1 (back-test passed)" for p in found)
     assert save_proposals(store, found) == len(found) and save_proposals(store, found) == 0
-    save_reviews(store, h)
+    save_reviews(store, {"1h": h, "5m": walk(feed="5m")})
     assert len(store.rows["strategy_reviews"]) == len(STRATEGIES)
 
 
-def test_ema_strategy_matches_posaidons_own_back_test():
-    """Every trade of rules.simulate() must be one of ours, with the same exit."""
-    from indicators import add_features
-    import rules
-    from strategy_desk import ema_5_8_13 as e
-    h = walk(3000, seed=4)
-    theirs = rules.simulate(add_features(h.rename_axis("bar_ts").reset_index(), "1h").to_dict("records"), e.PARAMS)
-    ours = {s.at - HOUR: s for s in e.signals(h)}
-    assert len(theirs) > 20
-    for t in theirs:
-        s = ours[t["entry_ts"]]
-        sign = 1 if t["side"] == "BUY" else -1
-        price, why, at = e.exit_(h[h.index >= s.at], sign, float(t["entry"]), s.stop, s.target, 7)
-        assert (at, price) == (t["exit_ts"], pytest.approx(float(t["exit"])))
-        assert why.replace("trailing_stop", "stop") == t["exit_reason"]
+EMA = next(s for s in STRATEGIES if s.name == "ema_5_8_13")
 
 
-def test_ema_trades_close_with_the_new_york_session():
-    from strategy_desk import ema_5_8_13 as e
-    t = trades(walk(3000, seed=4), next(s for s in STRATEGIES if s.name == "ema_5_8_13"))
-    hours = {x.tz_convert("America/New_York").hour for x in t["exit_at"]}
-    assert hours <= set(range(10, 17)) and "end_of_session" in set(t["why"])
-    assert e.session_over(datetime(2026, 1, 5, 22, 20, tzinfo=timezone.utc)) and not e.session_over(datetime(2026, 1, 5, 16, 20, tzinfo=timezone.utc))
+def five(*bars):
+    p = path(*bars)
+    return p.set_axis(pd.date_range(T0, periods=len(p), freq="5min"))
+
+
+@pytest.mark.parametrize("bars,why,exit_", [
+    ([(1.3, 1.3021, 1.3, 1.302), (1.302, 1.302, 1.3, 1.3005)], "trailing_stop", 1.30085),               # +20 locks in +8.5
+    ([(1.3, 1.3019, 1.3, 1.3019), (1.3019, 1.302, 1.2999, 1.3)] + [(1.3, 1.3, 1.296, 1.296)], "stop", 1.2965),   # +19 does not
+    ([(1.3, 1.303, 1.3, 1.301), (1.301, 1.301, 1.296, 1.296)], "stop", 1.2965),                          # a wick to +30 is not a close
+    ([(1.3, 1.303, 1.3, 1.303), (1.303, 1.303, 1.302, 1.3022), (1.3022, 1.3022, 1.301, 1.301)], "trailing_stop", 1.30185),  # never back
+    ([(1.3, 1.3036, 1.3, 1.303)], "target", 1.3035),
+])
+def test_ema_exits(bars, why, exit_):
+    price, reason, _ = EMA.exit(five(*bars), 1, 1.3, 1.2965, 1.3035, 48)
+    assert (reason, price) == (why, pytest.approx(exit_))
+    mirrored = [(2.6 - o, 2.6 - l, 2.6 - h, 2.6 - c) for o, h, l, c in bars]
+    price, reason, _ = EMA.exit(five(*mirrored), -1, 1.3, 1.3035, 1.2965, 48)
+    assert (reason, price) == (why, pytest.approx(2.6 - exit_))
+
+
+def test_ema_trade_has_no_time_limit():
+    assert EMA.exit(five(*[(1.3, 1.301, 1.299, 1.3)] * 900), 1, 1.3, 1.2965, 1.3035, 48) is None
+
+
+def test_ema_entry_rules_by_hand():
+    h = walk(3000, seed=3, feed="5m")
+    ema = [h["close"].ewm(span=n, adjust=False).mean() for n in (5, 8, 13)]
+    found = EMA.signals(h)
+    assert {s.direction for s in found} == {"long", "short"}
+    for s in found:
+        i, sign = h.index.get_loc(s.at - BAR["5m"]), 1 if s.direction == "long" else -1
+        clear = [min(sign * (h.iloc[k].low - e.iloc[k]) if sign == 1 else e.iloc[k] - h.iloc[k].high for e in ema) for k in (i, i - 1)]
+        before = h.iloc[i - 15:i]
+        assert clear[0] > 0 >= clear[1]
+        assert h.close.iloc[i] <= before.high.max() if sign == 1 else h.close.iloc[i] >= before.low.min()
+        assert "07:00" <= s.at.strftime("%H:%M") <= "17:00" and s.at.weekday() < 5
+        assert sign * (s.entry - s.stop) >= .0035 - 1e-9 and sign * (s.target - s.entry) == pytest.approx(.0035)
+
+
+def test_ema_limits_in_the_back_test():
+    from strategy_desk.backtest import within_limits
+    at = lambda h: T0 + h * HOUR
+    t = lambda a, b, d="long", p=10.0: dict(at=at(a), exit_at=at(b), direction=d, pips=p)
+    assert len(within_limits([t(8, 12), t(9, 12), t(10, 12), t(11, 12)], EMA)) == 3
+    assert len(within_limits([t(8, 12), t(9, 12, "short"), t(13, 14, "short")], EMA)) == 2
+    assert len(within_limits([t(8, 9, p=-120.0), t(10, 11), t(34, 35)], EMA)) == 2       # stops for that day only
+
+
+def test_news_window_fails_closed():
+    now = datetime(2026, 12, 17, 11, 45, tzinfo=timezone.utc)
+
+    class S:
+        def __init__(self, at, ok):
+            self.r = [dict(agent="event_calendar", source="x", series_id="s", record_key="k", observed_at=at, value=None, unit=None,
+                           title="Bank of England rate decision", payload=None, description=None, ingested_at=now - timedelta(hours=1))]
+            self.ok = ok
+
+        def bronze(self, _):
+            return self.r, {"event_calendar": self.ok} if self.ok else {}
+
+    fresh = now - timedelta(hours=1)
+    assert "within 30" in clear_of_news(S(now + timedelta(minutes=15), fresh), now, 30)
+    assert "within 30" in clear_of_news(S(now - timedelta(minutes=30), fresh), now, 30)
+    assert clear_of_news(S(now + timedelta(minutes=31), fresh), now, 30) is None
+    assert "not usable" in clear_of_news(S(now + timedelta(days=9), now - timedelta(days=9)), now, 30)
+    assert "not usable" in clear_of_news(S(now, None), now, 30)

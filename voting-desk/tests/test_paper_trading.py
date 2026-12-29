@@ -40,7 +40,7 @@ class Store:
     def sql(self, q, **p):
         if "exit_by" in q:
             return [[self.exit_by and self.exit_by.isoformat()]]
-        return [[t[k] for k in ("decision_id", "direction", "stop", "target", "strategy")] for t in self.trades]
+        return [[t[k] for k in ("decision_id", "direction", "entry", "stop", "target", "strategy")] for t in self.trades]
 
     def insert(self, table, rows):
         assert {c.split()[0] for c in TABLES[table].split(",")} == set(rows[0])
@@ -48,8 +48,8 @@ class Store:
         self.events += rows
 
 
-def trade(direction="long", stop=1.27, target=1.30, strategy="trend_ema_adx v1 (back-test not passed)"):
-    return dict(decision_id=uuid.uuid4().hex, direction=direction, stop=stop, target=target, strategy=strategy)
+def trade(direction="long", entry=1.28, stop=1.27, target=1.30, strategy="trend_ema_adx v1 (back-test not passed)"):
+    return dict(decision_id=uuid.uuid4().hex, direction=direction, entry=entry, stop=stop, target=target, strategy=strategy)
 
 
 def desk(conn, store, price="1.28", now=NOW):
@@ -70,6 +70,10 @@ def bars(*rows):
     return pd.DataFrame(rows, columns=["open", "high", "low", "close"], index=pd.date_range(start, periods=len(rows), freq="h"), dtype=float)
 
 
+def both(*rows):
+    return {"1h": bars(*rows), "5m": bars(*rows)}
+
+
 QUIET = (1.28, 1.281, 1.279, 1.28)
 rows = lambda c, t: c.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
 
@@ -85,11 +89,50 @@ def test_approved_trade_reaches_the_register(conn):
     assert store.events[-1]["decision_id"] == t["decision_id"]
 
 
-def test_second_trade_is_refused_while_one_is_open(conn):
+EMA = dict(strategy="ema_5_8_13 v5 (x)", stop=1.2765, target=1.2835)
+
+
+@pytest.mark.parametrize("trades,reason", [
+    ([trade(), trade("short", 1.28, 1.29, 1.26)], "a trade in the other direction is open"),
+    ([trade(), trade()], "this strategy already has its trades open"),
+    ([trade(**EMA)] * 1 + [trade(**EMA), trade(**EMA), trade()], "3 trades are already open"),
+])
+def test_limits_on_open_trades(conn, trades, reason):
     store = Store()
     d = desk(conn, store)
-    d.open(trade()), d.open(trade("short", 1.29, 1.26))
-    assert store.events[-1]["reason"] == "a trade is already open" and rows(conn, "position") == 1
+    for t in trades:
+        d.open(t)
+    assert [e["event"] for e in store.events] == ["opened"] * (len(trades) - 1) + ["refused"]
+    assert store.events[-1]["reason"] == reason
+
+
+def test_ema_levels_move_with_the_fill(conn):
+    desk(conn, Store(), "1.2805").open(trade(**EMA))
+    assert conn.execute("SELECT entry_price, stop_price, target_price FROM position").fetchone() == (D("1.28060"), D("1.27710"), D("1.28410"))
+
+
+@pytest.mark.parametrize("lost,ok", [(".0119", True), (".0120", False)])
+def test_ema_stops_after_losing_120_pips_in_a_day(conn, lost, ok):
+    store = Store()
+    d = desk(conn, store)
+    d.open(trade(**EMA))
+    conn.execute("UPDATE position SET status = 'closed', closed_at = %s, exit_price = entry_price - %s, pnl = 0", (NOW, D(lost)))
+    d.open(trade(**EMA))
+    assert store.events[-1]["event"] == ("opened" if ok else "refused")
+    d.open(trade())
+    assert store.events[-1]["event"] == "opened"           # the limit is the strategy's own
+
+
+def test_each_open_trade_is_managed_and_ema_ignores_the_event_exit(conn):
+    store = Store(exit_by=NOW - timedelta(minutes=5))
+    d = desk(conn, store)
+    d.open(trade()), d.open(trade(**EMA)), d.open(trade(**EMA))
+    conn.execute("UPDATE position SET opened_at = opened_at - interval '3 hours'")
+    d.manage(both(QUIET))
+    assert [e["event"] for e in store.events] == ["opened"] * 3 + ["closed"]
+    d.price = D("1.276")
+    d.manage(both(QUIET))
+    assert rows(conn, "position WHERE status = 'open'") == 0
 
 
 @pytest.mark.parametrize("t", [trade(stop=1.2805), trade(target=1.27995), trade("short", stop=1.279, target=1.26)])
@@ -137,7 +180,7 @@ def test_overnight_loss_counts_today(conn):
 def test_halt_closes_the_open_trade(conn):
     store = opened(conn)
     conn.execute("UPDATE position SET units = 10000")
-    desk(conn, store, "1.2765").manage(bars(QUIET))
+    desk(conn, store, "1.2765").manage(both(QUIET))
     assert store.events[-1]["reason"] == "risk_halt"
     assert conn.execute("SELECT status, exit_reason, exit_price FROM position").fetchone() == ("closed", "risk_halt", D("1.27640"))
 
@@ -146,13 +189,13 @@ def test_halt_closes_the_open_trade(conn):
     (trade(), [QUIET, (1.28, 1.301, 1.279, 1.30)], "1.30", "target", "1.29990"),
     (trade(), [QUIET, (1.28, 1.31, 1.26, 1.30)], "1.30", "stop", "1.26990"),         # both in one hour: the stop counts
     (trade(), [QUIET, (1.26, 1.262, 1.25, 1.26)], "1.26", "stop", "1.25990"),        # a gap
-    (trade("short", 1.29, 1.26), [QUIET, (1.28, 1.281, 1.259, 1.26)], "1.26", "target", "1.26010"),
+    (trade("short", 1.28, 1.29, 1.26), [QUIET, (1.28, 1.281, 1.259, 1.26)], "1.26", "target", "1.26010"),
     (trade(), [QUIET], "1.269", "stop", "1.26890"),                                  # crossed since the last full hour
     (trade(strategy="london_breakout v1 (x)"), [QUIET] * 12, "1.28", "time", "1.27990"),
 ])
 def test_exits(conn, t, path, price, why, exit_):
     store = opened(conn, t, hours_ago=len(path))
-    desk(conn, store, price).manage(bars(*path))
+    desk(conn, store, price).manage(both(*path))
     assert (store.events[-1]["event"], store.events[-1]["reason"]) == ("closed", why)
     assert conn.execute("SELECT exit_price FROM position").fetchone()[0] == D(exit_)
     assert rows(conn, "fill") == 2
@@ -160,13 +203,13 @@ def test_exits(conn, t, path, price, why, exit_):
 
 def test_bars_before_the_entry_are_ignored(conn):
     store = opened(conn, hours_ago=1)
-    desk(conn, store).manage(bars((1.28, 1.31, 1.25, 1.28), QUIET))
+    desk(conn, store).manage(both((1.28, 1.31, 1.25, 1.28), QUIET))
     assert rows(conn, "fill") == 1
 
 
 def test_trade_closes_before_a_high_impact_event(conn):
     store = opened(conn, exit_by=NOW - timedelta(minutes=5))
-    desk(conn, store).manage(bars(QUIET))
+    desk(conn, store).manage(both(QUIET))
     assert store.events[-1]["reason"] == "event"
 
 
@@ -174,8 +217,8 @@ def test_posaidon_own_trade_is_left_alone(conn):
     conn.execute("INSERT INTO position (instrument, side, units, entry_price, stop_price, target_price) VALUES ('GBPUSD', 'BUY', 1, 1.29, 1.285, 1.4)")
     store = Store()
     d = desk(conn, store)
-    d.manage(bars(QUIET)), d.open(trade())
-    assert rows(conn, "fill") == 0 and store.events[-1]["reason"] == "a trade is already open"
+    d.manage(both(QUIET)), d.open(trade("short", 1.28, 1.29, 1.26))
+    assert rows(conn, "fill") == 0 and store.events[-1]["reason"] == "a trade in the other direction is open"
 
 
 def test_only_strategy_trades_are_picked(conn):
@@ -187,16 +230,6 @@ def test_stale_price_stops_everything(monkeypatch, conn):
     monkeypatch.setattr(pt, "market_open", lambda now: True)
     monkeypatch.setattr(pt, "last_price", lambda: (1.28, NOW - timedelta(hours=1)))
     store = Store([trade()])
-    assert pt.trade_on_paper(store, bars(QUIET), "h", "e") == 1 and not store.events and rows(conn, "position") == 0
+    assert pt.trade_on_paper(store, both(QUIET), "h", "e") == 1 and not store.events and rows(conn, "position") == 0
 
 
-def test_ema_trade_closes_when_the_session_is_over(conn):
-    store = Store()
-    ema = next(s for s in pt.STRATEGIES if s.name == "ema_5_8_13")
-    desk(conn, store).open(trade(strategy=f"ema_5_8_13 v{ema.version} (x)"))
-    noon, evening = (datetime(2026, 1, 6, h, 20, tzinfo=timezone.utc) for h in (17, 22))        # 12:20 and 17:20 New York
-    conn.execute("UPDATE position SET opened_at = %s", (noon - timedelta(hours=1),))
-    none = bars(QUIET).iloc[:0].set_index(pd.DatetimeIndex([], tz="UTC"))
-    pos = desk(conn, store).open_trade()
-    assert pt.exit_of(pos, none, ema, None, D("1.28"), noon) is None
-    assert pt.exit_of(pos, none, ema, None, D("1.28"), evening) == (D("1.28"), "end_of_session")

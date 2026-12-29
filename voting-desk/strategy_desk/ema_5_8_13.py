@@ -1,57 +1,55 @@
-"""posaidon's own EMA 5/8/13 strategy, version 4 on 1-hour bars. Entries and exits are decided by src/desk/rules.py, with the
-settings in strategies/gbpusd_ema_5_8_13_v4_1h.yaml, so this strategy and posaidon's desk cannot drift apart."""
+"""EMA 5/8/13 on 5-minute candles, version 5: the first candle that lies wholly on one side of all 3 averages.
+
+posaidon's own desk (src/desk/rules.py) has the older versions 3 and 4, which enter and trail differently.
+"""
 from __future__ import annotations
 
-import sys
-from datetime import datetime
-from pathlib import Path
-
+import numpy as np
 import pandas as pd
-import yaml
 
-from .bars import HOUR
+from .bars import wilder
 from .signal import Signal
 
-REPO = Path(__file__).resolve().parents[2]
-sys.path.append(str(REPO / "src" / "desk"))
-import rules  # noqa: E402
-from indicators import add_features  # noqa: E402
-from timeframes import in_session  # noqa: E402
-
-PARAMS = yaml.safe_load((REPO / "strategies" / "gbpusd_ema_5_8_13_v4_1h.yaml").read_text())
-LOOK_BACK = PARAMS["breakout_avoidance_candles"] + 1
+PIP = 0.0001
+BAR = pd.Timedelta(minutes=5)
+OPEN_FROM, OPEN_TO = 7 * 60, 17 * 60      # minutes UTC; the candle must close inside
+LOOK_BACK = 15                            # skip a close beyond the range of this many candles
+ATR_STOP, MIN_STOP, TARGET = 2.5, 35, 35  # stop: 2.5 ATR(14), at least 35 pips
+TRAIL_FROM, TRAIL_BY = 20, 10 + 1.5       # 10 pips behind the best close, and 1.5 for the spread
 
 
-def signals(hourly: pd.DataFrame) -> list[Signal]:
-    bars = add_features(hourly.rename_axis("bar_ts").reset_index(), "1h").to_dict("records")
+def signals(b: pd.DataFrame) -> list[Signal]:
+    c, prev = b["close"], b["close"].shift()
+    ema = pd.concat([c.ewm(span=n, adjust=False, min_periods=n).mean() for n in (5, 8, 13)], axis=1, keys=(5, 8, 13))
+    atr = wilder(pd.concat([b["high"] - b["low"], (b["high"] - prev).abs(), (b["low"] - prev).abs()], axis=1).max(axis=1), 14)
+    above, below = b["low"] > ema.max(axis=1), b["high"] < ema.min(axis=1)
+    end = b.index + BAR
+    minute = end.hour * 60 + end.minute
+    allowed = (end.weekday < 5) & (minute >= OPEN_FROM) & (minute <= OPEN_TO) & (np.arange(len(b)) > LOOK_BACK + 14)
+    chasing_up = c > b["high"].rolling(LOOK_BACK).max().shift()
+    chasing_down = c < b["low"].rolling(LOOK_BACK).min().shift()
     out = []
-    for i in range(LOOK_BACK, len(bars)):
-        bar = bars[i]
-        if not bar["session_flag"] or not in_session(bar["bar_ts"] + HOUR, "1h"):
-            continue                                                    # no entry on the closing bar
-        c = rules.propose_candidate(bars[i - LOOK_BACK:i], bar, PARAMS)
-        if c:
-            long = c.side == "BUY"
-            out.append(Signal(bar["bar_ts"] + HOUR, "long" if long else "short", bar["close"], float(c.stop), float(c.target),
-                f"EMA 5, 8 and 13 have just lined up {'upwards' if long else 'downwards'} ({bar['ema_5']:.5f}, "
-                f"{bar['ema_8']:.5f}, {bar['ema_13']:.5f}) in the New York session, and the bar is not a breakout of the last "
-                f"{PARAMS['breakout_avoidance_candles']}. Stop {PARAMS['stop_loss_atr_multiple']} ATR "
-                f"({abs(c.entry - c.stop) * 10_000:.0f} pips), target {PARAMS['take_profit_pips']} pips, with a trailing stop "
-                f"after {PARAMS['trailing']['activation_pips']} pips. The trade closes with the session."))
-    return out
+    for s, whole, chasing in ((1, above, chasing_up), (-1, below, chasing_down)):
+        for i in np.flatnonzero(whole & ~whole.shift(fill_value=False) & ~chasing & allowed):
+            close, risk = c.iloc[i], max(ATR_STOP * atr.iloc[i], MIN_STOP * PIP)
+            out.append(Signal(end[i], "long" if s == 1 else "short", close, close - s * risk, close + s * TARGET * PIP,
+                f"The first whole 5-minute candle {'above' if s == 1 else 'below'} EMA 5, 8 and 13 ({ema[5].iloc[i]:.5f}, "
+                f"{ema[8].iloc[i]:.5f}, {ema[13].iloc[i]:.5f}), and its close is inside the range of the last {LOOK_BACK} candles. "
+                f"Stop {risk / PIP:.0f} pips, target {TARGET} pips, with a trailing stop from {TRAIL_FROM} pips of profit."))
+    return sorted(out, key=lambda x: x.at)
 
 
 def exit_(path: pd.DataFrame, sign: int, entry: float, stop: float, target: float, hold: int) -> tuple | None:
-    """The stop, target, trailing stop and end-of-session rule of rules.manage_position()."""
-    pos = rules.Position("BUY" if sign == 1 else "SELL", *map(rules.d, (entry, stop, target)))
-    for at, bar in path.iterrows():
-        if not in_session(at, "1h"):
-            return bar["open"], "end_of_session", at
-        pos, price, why = rules.manage_position(pos, bar, PARAMS, end_session=not in_session(at + HOUR, "1h"))
-        if why:
-            return float(price), "trailing_stop" if why == "stop" and pos.trailing_stop else why, at
+    """Stop, target, and a stop that trails the best close. No time limit. If one candle touches both, the stop counts."""
+    best, why = None, "stop"
+    for at, r in path.iterrows():
+        worst, top = (r.low, r.high) if sign == 1 else (r.high, r.low)
+        if sign * (worst - stop) <= 0:
+            return (r.open if sign * (r.open - stop) < 0 else stop), why, at
+        if sign * (top - target) >= 0:
+            return target, "target", at
+        if best is not None or sign * (r.close - entry) >= (TRAIL_FROM - 1e-6) * PIP:
+            best = r.close if best is None or sign * (r.close - best) > 0 else best
+            if sign * (best - sign * TRAIL_BY * PIP - stop) > 0:
+                stop, why = best - sign * TRAIL_BY * PIP, "trailing_stop"
     return None
-
-
-def session_over(now: datetime) -> bool:
-    return not in_session(pd.Timestamp(now).floor("h"), "1h")

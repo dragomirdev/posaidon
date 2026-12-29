@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from strategy_desk.bars import HOUR, last_price
+from strategy_desk.bars import BAR, last_price
 from strategy_desk.strategies import STRATEGIES, Strategy
 from voting_desk.evidence import market_open
 from voting_desk.store import _time
@@ -33,6 +33,7 @@ RISK_PER_TRADE = Decimal("0.005")    # lost if the stop is hit. Part 1 allows at
 MAX_UNITS = 10_000                   # posaidon's standard size
 SIDE_COST = Decimal("0.0001")        # 1 pip on the way in and 1 on the way out, as in the back-test
 MAX_AGE = timedelta(minutes=30)      # an approval older than this is missed, not chased
+MAX_OPEN = 3                         # in all, and always in one direction
 FRESH_PRICE = timedelta(minutes=10)
 
 
@@ -44,13 +45,15 @@ def size(entry: Decimal, stop: Decimal) -> int:
     return min(MAX_UNITS, int(EQUITY * RISK_PER_TRADE / (abs(entry - stop) + SIDE_COST)))
 
 
-def exit_of(pos: dict, hourly: pd.DataFrame, strategy: Strategy, exit_by: datetime | None, price: Decimal,
+def exit_of(pos: dict, bars: pd.DataFrame, strategy: Strategy, exit_by: datetime | None, price: Decimal,
             now: datetime) -> tuple[Decimal, str] | None:
-    """Where and why an open trade ends, or None. Bars count from the first full hour after it opened."""
+    """Where and why an open trade ends, or None. Bars count from the first whole one after it opened."""
     sign = 1 if pos["side"] == "BUY" else -1
-    path = hourly[hourly.index >= pd.Timestamp(pos["opened_at"]).ceil("h")]
+    step = BAR[strategy.feed]
+    exit_by = exit_by if strategy.closes_before_news else None
+    path = bars[bars.index >= pd.Timestamp(pos["opened_at"]).ceil(step)]
     if exit_by:
-        path = path[path.index + HOUR <= exit_by]
+        path = path[path.index + step <= exit_by]
     done = strategy.exit(path, sign, *(float(pos[k]) for k in ("entry_price", "stop_price", "target_price")), strategy.hold_hours)
     if done:
         return d5(done[0]), done[1]
@@ -58,8 +61,6 @@ def exit_of(pos: dict, hourly: pd.DataFrame, strategy: Strategy, exit_by: dateti
         return price, "stop"
     if exit_by and now >= exit_by:
         return price, "event"
-    if strategy.over(now):
-        return price, "end_of_session"
     return None
 
 
@@ -76,27 +77,36 @@ class PaperDesk:
             direction=direction, strategy=strategy, units=units, price=None if price is None else float(price),
             pnl_usd=None if pnl is None else float(pnl), position_id=position and str(position))])
 
-    def open_trade(self) -> dict | None:
-        """The open position, whoever opened it, with the decision behind it."""
+    def open_trades(self) -> list[dict]:
+        """The open positions, whoever opened them, with the decision behind each."""
         cur = self.conn.execute(
             """SELECT p.*, c.cycle_id, c.strategy_id FROM position p
                LEFT JOIN broker_order o ON o.position_id = p.position_id AND o.cycle_id IS NOT NULL
                LEFT JOIN decision_cycle c ON c.cycle_id = o.cycle_id
-               WHERE p.status = 'open' LIMIT 1""")
-        row = cur.fetchone()
-        return dict(zip([c.name for c in cur.description], row)) if row else None
+               WHERE p.status = 'open' ORDER BY p.opened_at""")
+        return [dict(zip([c.name for c in cur.description], row)) for row in cur.fetchall()]
 
-    def manage(self, hourly: pd.DataFrame) -> None:
-        """Updates the day's result, then closes our open trade if its time has come or the day is halted."""
+    def lost_today(self, strategy: str) -> Decimal:
+        """Pips lost by the strategy's trades that closed today (UTC); negative if they gained."""
+        return -self.conn.execute(
+            """SELECT COALESCE(SUM(CASE WHEN p.side = 'BUY' THEN p.exit_price - p.entry_price ELSE p.entry_price - p.exit_price END), 0)
+               FROM position p JOIN broker_order o ON o.position_id = p.position_id JOIN decision_cycle c ON c.cycle_id = o.cycle_id
+               WHERE p.status = 'closed' AND c.strategy_id = %s AND (p.closed_at AT TIME ZONE 'UTC')::date = %s""",
+            (strategy, self.now.date())).fetchone()[0] / brk.PIP
+
+    def manage(self, bars: dict[str, pd.DataFrame]) -> None:
+        """Updates the day's result, then closes each of our open trades whose time has come, or all if the day is halted."""
         with self.conn.transaction():
             _, level = risk_service.refresh_day(self.conn, self.day, EQUITY, self.price)
-        pos = self.open_trade()
         ours = {s.name: s for s in STRATEGIES}
-        if not pos or pos["strategy_id"] not in ours:       # posaidon's own desk manages its own trades
-            return
+        for pos in self.open_trades():
+            if pos["strategy_id"] in ours:                  # posaidon's own desk manages its own trades
+                self.close_if_due(pos, ours[pos["strategy_id"]], bars, level)
+
+    def close_if_due(self, pos: dict, strategy: Strategy, bars: dict[str, pd.DataFrame], level: int) -> None:
         got = self.store.sql(f"""SELECT date_format(exit_by, "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX") FROM {self.store.desk}.decisions
                                  WHERE decision_id = :id""", id=pos["cycle_id"].hex)
-        end = exit_of(pos, hourly, ours[pos["strategy_id"]], _time(got[0][0]) if got else None, self.price, self.now)
+        end = exit_of(pos, bars[strategy.feed], strategy, _time(got[0][0]) if got else None, self.price, self.now)
         if not end and level >= 3:
             end = self.price, "risk_halt"
         if not end:
@@ -111,8 +121,8 @@ class PaperDesk:
 
     def approved(self) -> list[dict]:
         """Fresh TRADE decisions on proposals from the Strategy desk that have not been dealt with yet."""
-        keys = ("decision_id", "direction", "stop", "target", "strategy")
-        got = self.store.sql(f"""SELECT d.decision_id, d.direction, d.stop, d.target, d.strategy FROM {self.store.desk}.decisions d
+        keys = ("decision_id", "direction", "entry", "stop", "target", "strategy")
+        got = self.store.sql(f"""SELECT d.decision_id, d.direction, d.entry, d.stop, d.target, d.strategy FROM {self.store.desk}.decisions d
             JOIN {self.store.desk}.proposals p ON p.proposal_id = d.proposal_id
             WHERE d.outcome = 'TRADE' AND d.decided_at >= CAST(:since AS TIMESTAMP)
               AND NOT EXISTS (SELECT 1 FROM {self.store.desk}.paper_trades t WHERE t.decision_id = d.decision_id)
@@ -129,8 +139,18 @@ class PaperDesk:
         def refuse(why):
             self.note(t["decision_id"], "refused", why, t["direction"], name)
 
-        if self.open_trade():
-            return refuse("a trade is already open")
+        strategy = next(s for s in STRATEGIES if s.name == name)
+        if strategy.max_open > 1:         # its stop and target are distances from the price it really gets
+            stop, target = d5(entry + stop - d5(t["entry"])), d5(entry + target - d5(t["entry"]))
+        still = self.open_trades()
+        if any(p["side"] != side for p in still):
+            return refuse("a trade in the other direction is open")
+        if len(still) >= MAX_OPEN:
+            return refuse(f"{MAX_OPEN} trades are already open")
+        if sum(p["strategy_id"] == name for p in still) >= strategy.max_open:
+            return refuse("this strategy already has its trades open")
+        if strategy.day_limit_pips and self.lost_today(name) >= strategy.day_limit_pips:
+            return refuse(f"this strategy has lost {strategy.day_limit_pips} pips today")
         if sign * (self.price - stop) <= 0 or sign * (target - entry) <= 0:
             return refuse("the price has already gone past the stop or the target")
         units = size(entry, stop)
@@ -163,7 +183,7 @@ class PaperDesk:
                   position=position)
 
 
-def trade_on_paper(store, hourly: pd.DataFrame, host: str, endpoint: str, new_trades: bool = True) -> int:
+def trade_on_paper(store, bars: dict[str, pd.DataFrame], host: str, endpoint: str, new_trades: bool = True) -> int:
     """One pass: exits, then new trades. Returns 1 if it could not do its work, else 0."""
     os.environ["LAKEBASE_HOST"], os.environ["LAKEBASE_ENDPOINT"] = host, endpoint
     now = datetime.now(timezone.utc)
@@ -175,8 +195,9 @@ def trade_on_paper(store, hourly: pd.DataFrame, host: str, endpoint: str, new_tr
             raise RuntimeError(f"the last price is from {at:%Y-%m-%d %H:%M} UTC")
         import lakebase      # signs in to Databricks when it is loaded
         with lakebase.connect(autocommit=True) as conn:
+            conn.execute("SELECT pg_advisory_lock(5813)")     # the hourly and the 5-minute job take turns
             desk = PaperDesk(conn, store, d5(price), now)
-            desk.manage(hourly)
+            desk.manage(bars)
             for t in desk.approved() if new_trades else []:
                 desk.open(t)
         return 0
