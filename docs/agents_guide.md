@@ -7,7 +7,7 @@ This is the code for the Intelligence Desk in Part 2 of the series, [When the AI
 | [`intelligence-desk/`](../intelligence-desk) | 9 agents that collect public data into one Bronze table | No, plain code | **Jobs & Pipelines**, and the tables in **Catalog** |
 | [`voting-desk/`](../voting-desk) | 9 AI agents that read that table and vote on a GBP/USD trade, and 3 strategies that propose trades | The votes do, with open models hosted by Databricks. The strategies are plain rules | A notebook, or an app on the **Agents** page |
 
-They can be used on their own. They do not feed the Posaidon decision cycle, and its risk service does not check their votes. Neither half can place an order.
+They can be used on their own, and they do not feed the Posaidon decision cycle. Neither half can place a real order. The steps below end with a vote. Taking approved trades on to the paper broker is an extra setup, described under [Paper trades](../voting-desk/README.md#paper-trades).
 
 **The order matters:** load the data (steps 1 to 4) before you ask for a vote (step 5). An agent whose data is out of date abstains, and with fewer than 5 agents voting there is no trade.
 

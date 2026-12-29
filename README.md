@@ -22,7 +22,7 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 
 ## Contents
 
-**New: [the 9 data agents and the 9 voting agents, where to go and what to do](docs/agents_guide.md).** They run on their own, separately from the desk described below.
+**New: [the 9 data agents and the 9 voting agents, where to go and what to do](docs/agents_guide.md).** They run on their own schedule, separately from the decision cycle described below.
 
 1. [How it works](#1-how-it-works) — including [one decision, step by step](#11-one-decision-step-by-step), [the independent risk service](#12-the-independent-risk-service) and [the nightly copy to Delta](#13-after-2200-the-register-is-copied-to-delta)
 2. [Repository layout](#2-repository-layout)
@@ -54,7 +54,7 @@ The full architecture is in [the diagram at the top of this page](#posaidon--an-
 | **Risk layer** | The [independent risk service](#12-the-independent-risk-service), the app `posaidon-risk` |
 | **Execution desk** | The broker API, in paper mode, `src/desk/broker.py` |
 
-The separate [voting desk](voting-desk) from Part 2 has its own strategies and its own vote. It is not shown in the diagram.
+The [voting desk](voting-desk) from Part 2 is the separate band below the decision service. It has its own strategies and its own vote, and can take an approved trade through the same loss limits to the same paper broker and Lakebase register. Its risk check runs **inside its own hourly job, not in the `posaidon-risk` app**, so it is less independent than the one described in 1.2. See [Paper trades](voting-desk/README.md#paper-trades), and don't run it at the same time as `posaidon-desk-cycle`.
 
 - **Lakehouse (Delta Lake + Unity Catalog)**, catalog `posaidon`: market data, features, strategy versions, history and research.
 - **Lakebase (managed PostgreSQL)**, schema `trading_live`: the live session — decisions, votes, risk checks, orders and positions. The register is append-only, enforced by database triggers.
@@ -133,7 +133,7 @@ To create an agent voter: build an agent in the Databricks workspace (for exampl
 
 The risk service is **not a person and not an AI**. It is a small piece of plain code, the desk's safety brake, and it runs as its **own Databricks App, `posaidon-risk`** (folder `app_risk/`).
 
-**What it does.** It works out today's result — closed trades plus open trades valued at the latest close from `features_live` — as a percentage of the account equity, and applies three fixed limits:
+**What it does.** It works out today's result — trades closed today plus all open trades, including any held overnight, valued at the latest close from `features_live` — as a percentage of the account equity, and applies three fixed limits:
 
 | Today's loss | Level | Effect |
 |---|---|---|
@@ -159,13 +159,15 @@ Levels only go up during a day: if the loss recovers from 2.1% to 1.5%, the desk
 | Limits outside the strategy | The limits are written only in `app_risk/risk_service.py`. The strategy register rejects any YAML file that tries to set loss limits, so no strategy version — whether you write it or an agent drafts it — can loosen them. |
 | Own process | A separate app. A fault in the decision cycle cannot skip the check, because the desk cannot trade without the risk service's row. |
 | Own identity | The app runs as its own service principal, which is the only member of the Lakebase role `posaidon_risk`. |
-| Only writer of risk decisions | `src/desk/02b_lakebase_roles.sql` grants INSERT on `risk_check` and UPDATE on the day's result, halt level and status in `session_day` to `posaidon_risk` only. Database triggers enforce the same rule even for an identity with full table privileges, and stop the halt level from ever going down. |
+| Only writer of risk decisions | Once you have run it, `src/desk/02b_lakebase_roles.sql` grants INSERT on `risk_check` and UPDATE on the day's result, halt level and status in `session_day` to `posaidon_risk` only. Database triggers enforce the same rule even for an identity with full table privileges, and stop the halt level from ever going down. |
 | Its own inputs | The account equity for the limits is the app's own setting (`RISK_EQUITY_USD` in `app_risk/app.yaml`), and it reads positions and prices from Lakebase itself. The desk sends only a decision ID and a size. |
 | Last word | Even when every voter agrees with the rule engine, a veto means no trade (the red *veto* arrow in the diagram). |
 
 The agents can see the risk status read-only through the desk app's `get_risk_status()` tool, so they know how close the day is to a limit, but they cannot change it.
 
 > **One caveat.** The triggers check membership of `posaidon_risk`. A Postgres *superuser* counts as a member of every role, so run the desk jobs as an ordinary identity (yourself or a service principal), never as a superuser, and never grant `posaidon_risk` to the identity that runs the decision cycle.
+
+> **The voting desk is an exception.** Its hourly job writes its own rows to `risk_check` with the same limits. Once `02b_lakebase_roles.sql` has been run, the database refuses those rows and the voting desk opens no paper trades.
 
 ### 1.3 After 22:00: the register is copied to Delta
 

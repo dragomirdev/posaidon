@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="2000" viewBox="0 0 1460 2000">
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="2215" viewBox="0 0 1460 2215">
 <defs>
 <marker id="ah" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#14213D"/></marker>
 <marker id="ahp" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#336791"/></marker>
@@ -9,7 +9,7 @@
 <marker id="ahc" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0E7490"/></marker>
 <marker id="ahi" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4338CA"/></marker>
 </defs>
-<rect width="1460" height="2000" fill="#FFFFFF"/>
+<rect width="1460" height="2215" fill="#FFFFFF"/>
 <text x="40" y="58" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="34" font-weight="800" fill="#14213D" text-anchor="start">Posaidon – AI Trading Desk on Databricks™</text>
 <text x="40" y="92" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="17" font-weight="500" fill="#5B6475" text-anchor="start">Lakehouse for market data and history · Lakebase for live decisions · RAG knowledge layer · AI/BI dashboard · Parts 2, 6–8</text>
 <rect x="400" y="118" width="920" height="96" rx="18" fill="#EEF2FF" stroke="#4338CA" stroke-width="2.5"/>
@@ -209,7 +209,7 @@
 <text x="716" y="1504" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Risk layer</text>
 <text x="716" y="1527" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#B42318" text-anchor="start">Independent risk service · app posaidon-risk</text>
 <text x="716" y="1553" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Rules in code, no human in the loop: daily-loss limits 1% · 2% · 3%,</text>
-<text x="716" y="1574" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">can veto any trade. Only writer of risk_check;</text>
+<text x="716" y="1574" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">can veto any trade. Writes its verdict to risk_check;</text>
 <text x="716" y="1595" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">no answer means no trade (fails closed)</text>
 <rect x="1170" y="1485" width="136" height="26" rx="13" fill="#FFFFFF" stroke="#B42318" stroke-width="1.5"/>
 <text x="1238" y="1503" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="800" fill="#B42318" text-anchor="middle">AUTOMATED · CODE</text>
@@ -218,21 +218,52 @@
 <path d="M1415,745 H1324" stroke="#FFFFFF" stroke-width="9"/>
 <path d="M1320,1515 H1415 V745 H1324" fill="none" stroke="#B42318" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#ahr)"/>
 <text x="1407" y="1200" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="600" fill="#B42318" text-anchor="middle" transform="rotate(-90 1407 1200)">risk_check</text>
-<rect x="40" y="1655" width="1280" height="110" rx="14" fill="#F6F7F9" stroke="#9AA4B2" stroke-width="1.5"/>
-<text x="60" y="1685" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="800" fill="#5B6475" text-anchor="start">THE TRADING DAY (UK)</text>
-<rect x="60" y="1699" width="276" height="52" rx="10" fill="#FFFFFF" stroke="#5B6475" stroke-width="1.5"/>
-<text x="74" y="1721" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="15" font-weight="700" fill="#5B6475" text-anchor="start">Before 14:30</text>
-<text x="74" y="1741" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">live rules fixed for the day</text>
-<rect x="350" y="1699" width="366" height="52" rx="10" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
-<text x="364" y="1721" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="15" font-weight="700" fill="#1D4ED8" text-anchor="start">14:30–22:00 · every bar</text>
-<text x="364" y="1741" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">bar → features → vote → risk → record</text>
-<rect x="730" y="1699" width="276" height="52" rx="10" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5"/>
-<text x="744" y="1721" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="15" font-weight="700" fill="#0F766E" text-anchor="start">22:00</text>
-<text x="744" y="1741" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">register → Delta → RAG memory</text>
-<rect x="1020" y="1699" width="276" height="52" rx="10" fill="#FFFFFF" stroke="#6D28D9" stroke-width="1.5"/>
-<text x="1034" y="1721" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="15" font-weight="700" fill="#6D28D9" text-anchor="start">Overnight</text>
-<text x="1034" y="1741" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">backtests · RAG memory · leak test</text>
-<text x="40" y="1810" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12" font-weight="400" fill="#5B6475" text-anchor="start">Databricks™, Delta Lake, Lakebase, Lakeflow, Unity Catalog, AI Search, AI/BI and MLflow are trademarks of Databricks, Inc. Claude® is a trademark of Anthropic.</text>
-<text x="40" y="1830" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12" font-weight="400" fill="#5B6475" text-anchor="start">OpenAI and GPT are trademarks of OpenAI. Llama is a trademark of Meta Platforms, Inc. Illustrative architecture for demonstration only – not financial advice.</text>
+<rect x="40" y="1655" width="1280" height="190" rx="20" fill="#EAF1FB" stroke="#1D4ED8" stroke-width="2.5"/>
+<text x="60" y="1683" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="16" font-weight="800" fill="#1D4ED8" text-anchor="start">VOTING DESK · the Part 2 agents, every hour</text>
+<text x="1300" y="1683" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="600" fill="#5B6475" text-anchor="end">reads bronze.intelligence_raw · paper trades only</text>
+<rect x="60" y="1699" width="232" height="96" rx="12" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
+<text x="74" y="1728" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="16" font-weight="700" fill="#14213D" text-anchor="start">Strategy desk</text>
+<text x="74" y="1754" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="400" fill="#5B6475" text-anchor="start">3 rule strategies: trend,</text>
+<text x="74" y="1774" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="400" fill="#5B6475" text-anchor="start">range, London breakout</text>
+<path d="M292,1747 H308" fill="none" stroke="#1D4ED8" stroke-width="2.5" marker-end="url(#ah)"/>
+<rect x="312" y="1699" width="232" height="96" rx="12" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
+<text x="326" y="1728" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="16" font-weight="700" fill="#14213D" text-anchor="start">9 AI agents vote</text>
+<text x="326" y="1754" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="400" fill="#5B6475" text-anchor="start">the Intelligence desk topics;</text>
+<text x="326" y="1774" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="400" fill="#5B6475" text-anchor="start">a Challenger argues against</text>
+<path d="M544,1747 H560" fill="none" stroke="#1D4ED8" stroke-width="2.5" marker-end="url(#ah)"/>
+<rect x="564" y="1699" width="232" height="96" rx="12" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
+<text x="578" y="1728" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="16" font-weight="700" fill="#14213D" text-anchor="start">Decision desk</text>
+<text x="578" y="1754" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="400" fill="#5B6475" text-anchor="start">Chief Trader: weighted vote,</text>
+<text x="578" y="1774" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="400" fill="#5B6475" text-anchor="start">+0.35 and 60% agreement</text>
+<path d="M796,1747 H812" fill="none" stroke="#1D4ED8" stroke-width="2.5" marker-end="url(#ah)"/>
+<rect x="816" y="1699" width="232" height="96" rx="12" fill="#FDECEA" stroke="#B42318" stroke-width="1.5"/>
+<text x="830" y="1728" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="16" font-weight="700" fill="#14213D" text-anchor="start">Risk layer</text>
+<text x="830" y="1754" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="400" fill="#5B6475" text-anchor="start">same 1% · 2% · 3% limits, run</text>
+<text x="830" y="1774" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="400" fill="#5B6475" text-anchor="start">in this job, not in the app</text>
+<path d="M1048,1747 H1064" fill="none" stroke="#1D4ED8" stroke-width="2.5" marker-end="url(#ah)"/>
+<rect x="1068" y="1699" width="232" height="96" rx="12" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
+<text x="1082" y="1728" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="16" font-weight="700" fill="#14213D" text-anchor="start">Execution desk</text>
+<text x="1082" y="1754" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="400" fill="#5B6475" text-anchor="start">paper broker: opens and</text>
+<text x="1082" y="1774" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="400" fill="#5B6475" text-anchor="start">closes trades</text>
+<text x="60" y="1825" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="500" fill="#5B6475" text-anchor="start">Open trades are checked first, for exits. Every opening, closing and refusal is also saved in Delta: voting_desk.paper_trades</text>
+<path d="M1380,1509 V1521" stroke="#FFFFFF" stroke-width="9"/>
+<path d="M1300,1747 H1380 V1337" fill="none" stroke="#1D4ED8" stroke-width="2.5" stroke-dasharray="6 4"/>
+<text x="1372" y="1630" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="600" fill="#1D4ED8" text-anchor="middle" transform="rotate(-90 1372 1630)">record</text>
+<rect x="40" y="1870" width="1280" height="110" rx="14" fill="#F6F7F9" stroke="#9AA4B2" stroke-width="1.5"/>
+<text x="60" y="1900" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="800" fill="#5B6475" text-anchor="start">THE TRADING DAY (UK)</text>
+<rect x="60" y="1914" width="276" height="52" rx="10" fill="#FFFFFF" stroke="#5B6475" stroke-width="1.5"/>
+<text x="74" y="1936" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="15" font-weight="700" fill="#5B6475" text-anchor="start">Before 14:30</text>
+<text x="74" y="1956" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">live rules fixed for the day</text>
+<rect x="350" y="1914" width="366" height="52" rx="10" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
+<text x="364" y="1936" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="15" font-weight="700" fill="#1D4ED8" text-anchor="start">14:30–22:00 · every bar</text>
+<text x="364" y="1956" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">bar → features → vote → risk → record</text>
+<rect x="730" y="1914" width="276" height="52" rx="10" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5"/>
+<text x="744" y="1936" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="15" font-weight="700" fill="#0F766E" text-anchor="start">22:00</text>
+<text x="744" y="1956" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">register → Delta → RAG memory</text>
+<rect x="1020" y="1914" width="276" height="52" rx="10" fill="#FFFFFF" stroke="#6D28D9" stroke-width="1.5"/>
+<text x="1034" y="1936" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="15" font-weight="700" fill="#6D28D9" text-anchor="start">Overnight</text>
+<text x="1034" y="1956" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">backtests · RAG memory · leak test</text>
+<text x="40" y="2025" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12" font-weight="400" fill="#5B6475" text-anchor="start">Databricks™, Delta Lake, Lakebase, Lakeflow, Unity Catalog, AI Search, AI/BI and MLflow are trademarks of Databricks, Inc. Claude® is a trademark of Anthropic.</text>
+<text x="40" y="2045" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12" font-weight="400" fill="#5B6475" text-anchor="start">OpenAI and GPT are trademarks of OpenAI. Llama is a trademark of Meta Platforms, Inc. Illustrative architecture for demonstration only – not financial advice.</text>
 </g>
 </svg>
