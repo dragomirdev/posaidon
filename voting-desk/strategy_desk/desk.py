@@ -9,38 +9,33 @@ from voting_desk.decide import Proposal
 from voting_desk.evidence import build, events, market_open, newest
 
 from .backtest import review
-from .bars import BAR
+from .bars import HOUR
 from .strategies import STRATEGIES, Strategy
 
-FRESH = {"1h": timedelta(hours=1), "5m": timedelta(minutes=10)}     # an older signal is missed, not chased
-STALE = {"1h": timedelta(hours=2), "5m": timedelta(minutes=15)}     # newest bar older than this: propose nothing
+FRESH = timedelta(hours=1)          # a signal older than this is missed, not chased
+STALE = timedelta(hours=2)          # newest bar older than this while the market is open: propose nothing
 
 
 def label(s: Strategy, status: str | None) -> str:
     return f"{s.name} v{s.version} (back-test {'passed' if status == 'passed' else 'not passed'})"
 
 
-def on(feed: str) -> list[Strategy]:
-    return [s for s in STRATEGIES if s.feed == feed]
-
-
-def scan(bars: pd.DataFrame, now: datetime, statuses: dict[str, str], strategies) -> tuple[list[Proposal], str]:
-    """Fresh proposals, and one line on what happened. `strategies` must all read these bars."""
-    feed = strategies[0].feed
+def scan(bars: pd.DataFrame, now: datetime, statuses: dict[str, str], strategies=STRATEGIES) -> tuple[list[Proposal], str]:
+    """Fresh proposals, and one line on what happened."""
     if not market_open(now):
         return [], "The FX market is closed."
-    last = bars.index[-1] + BAR[feed]
-    if now - last > STALE[feed]:
+    last = bars.index[-1] + HOUR
+    if now - last > STALE:
         return [], f"The newest price bar ended {last:%Y-%m-%d %H:%M} UTC, too old to trade on."
     out = []
     for s in strategies:
         for sig in s.signals(bars):
-            if timedelta(0) <= now - sig.at <= FRESH[feed]:
+            if timedelta(0) <= now - sig.at <= FRESH:
                 entry, stop, target = (round(float(x), 5) for x in (sig.entry, sig.stop, sig.target))
                 out.append(Proposal(sig.direction, entry, stop, target, label(s, statuses.get(f"{s.name} v{s.version}")),
                                     sig.reasoning, timeframe=s.timeframe, hold_hours=s.hold_hours,
                                     proposal_id=f"{s.name}-v{s.version}-{sig.at:%Y%m%dT%H%M}-{sig.direction}"))
-    return out, f"{len(out)} new signal(s) on {feed} bars up to {last:%Y-%m-%d %H:%M} UTC."
+    return out, f"{len(out)} new signal(s) on bars up to {last:%Y-%m-%d %H:%M} UTC."
 
 
 def clear_of_news(store, now: datetime, minutes: int) -> str | None:
@@ -67,8 +62,8 @@ def save_proposals(store, proposals: list[Proposal]) -> int:
     return len(new)
 
 
-def save_reviews(store, bars: dict[str, pd.DataFrame], strategies=STRATEGIES) -> list[dict]:
-    rows = [review(bars[s.feed], s) for s in strategies]
+def save_reviews(store, bars: pd.DataFrame, strategies=STRATEGIES) -> list[dict]:
+    rows = [review(bars, s) for s in strategies]
     at = datetime.now(timezone.utc).isoformat()
     store.insert("strategy_reviews", [{**r, "first_bar": r["first_bar"].isoformat(), "last_bar": r["last_bar"].isoformat(),
                                        "reviewed_at": at} for r in rows])

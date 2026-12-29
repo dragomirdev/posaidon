@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from strategy_desk.bars import BAR, last_price
+from strategy_desk.bars import HOUR, last_price
 from strategy_desk.strategies import STRATEGIES, Strategy
 from voting_desk.evidence import market_open
 from voting_desk.store import _time
@@ -49,11 +49,10 @@ def exit_of(pos: dict, bars: pd.DataFrame, strategy: Strategy, exit_by: datetime
             now: datetime) -> tuple[Decimal, str] | None:
     """Where and why an open trade ends, or None. Bars count from the first whole one after it opened."""
     sign = 1 if pos["side"] == "BUY" else -1
-    step = BAR[strategy.feed]
     exit_by = exit_by if strategy.closes_before_news else None
-    path = bars[bars.index >= pd.Timestamp(pos["opened_at"]).ceil(step)]
+    path = bars[bars.index >= pd.Timestamp(pos["opened_at"]).ceil("h")]
     if exit_by:
-        path = path[path.index + step <= exit_by]
+        path = path[path.index + HOUR <= exit_by]
     done = strategy.exit(path, sign, *(float(pos[k]) for k in ("entry_price", "stop_price", "target_price")), strategy.hold_hours)
     if done:
         return d5(done[0]), done[1]
@@ -94,7 +93,7 @@ class PaperDesk:
                WHERE p.status = 'closed' AND c.strategy_id = %s AND (p.closed_at AT TIME ZONE 'UTC')::date = %s""",
             (strategy, self.now.date())).fetchone()[0] / brk.PIP
 
-    def manage(self, bars: dict[str, pd.DataFrame]) -> None:
+    def manage(self, bars: pd.DataFrame) -> None:
         """Updates the day's result, then closes each of our open trades whose time has come, or all if the day is halted."""
         with self.conn.transaction():
             _, level = risk_service.refresh_day(self.conn, self.day, EQUITY, self.price)
@@ -103,10 +102,10 @@ class PaperDesk:
             if pos["strategy_id"] in ours:                  # posaidon's own desk manages its own trades
                 self.close_if_due(pos, ours[pos["strategy_id"]], bars, level)
 
-    def close_if_due(self, pos: dict, strategy: Strategy, bars: dict[str, pd.DataFrame], level: int) -> None:
+    def close_if_due(self, pos: dict, strategy: Strategy, bars: pd.DataFrame, level: int) -> None:
         got = self.store.sql(f"""SELECT date_format(exit_by, "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX") FROM {self.store.desk}.decisions
                                  WHERE decision_id = :id""", id=pos["cycle_id"].hex)
-        end = exit_of(pos, bars[strategy.feed], strategy, _time(got[0][0]) if got else None, self.price, self.now)
+        end = exit_of(pos, bars, strategy, _time(got[0][0]) if got else None, self.price, self.now)
         if not end and level >= 3:
             end = self.price, "risk_halt"
         if not end:
@@ -183,7 +182,7 @@ class PaperDesk:
                   position=position)
 
 
-def trade_on_paper(store, bars: dict[str, pd.DataFrame], host: str, endpoint: str, new_trades: bool = True) -> int:
+def trade_on_paper(store, bars: pd.DataFrame, host: str, endpoint: str, new_trades: bool = True) -> int:
     """One pass: exits, then new trades. Returns 1 if it could not do its work, else 0."""
     os.environ["LAKEBASE_HOST"], os.environ["LAKEBASE_ENDPOINT"] = host, endpoint
     now = datetime.now(timezone.utc)
@@ -195,7 +194,7 @@ def trade_on_paper(store, bars: dict[str, pd.DataFrame], host: str, endpoint: st
             raise RuntimeError(f"the last price is from {at:%Y-%m-%d %H:%M} UTC")
         import lakebase      # signs in to Databricks when it is loaded
         with lakebase.connect(autocommit=True) as conn:
-            conn.execute("SELECT pg_advisory_lock(5813)")     # the hourly and the 5-minute job take turns
+            conn.execute("SELECT pg_advisory_lock(5813)")     # 2 runs at once take turns
             desk = PaperDesk(conn, store, d5(price), now)
             desk.manage(bars)
             for t in desk.approved() if new_trades else []:

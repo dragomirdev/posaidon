@@ -70,10 +70,6 @@ def bars(*rows):
     return pd.DataFrame(rows, columns=["open", "high", "low", "close"], index=pd.date_range(start, periods=len(rows), freq="h"), dtype=float)
 
 
-def both(*rows):
-    return {"1h": bars(*rows), "5m": bars(*rows)}
-
-
 QUIET = (1.28, 1.281, 1.279, 1.28)
 rows = lambda c, t: c.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
 
@@ -89,7 +85,7 @@ def test_approved_trade_reaches_the_register(conn):
     assert store.events[-1]["decision_id"] == t["decision_id"]
 
 
-EMA = dict(strategy="ema_5_8_13 v5 (x)", stop=1.2765, target=1.2835)
+EMA = dict(strategy="ema_5_8_13 v6 (x)", stop=1.2765, target=1.2835)
 
 
 @pytest.mark.parametrize("trades,reason", [
@@ -128,10 +124,10 @@ def test_each_open_trade_is_managed_and_ema_ignores_the_event_exit(conn):
     d = desk(conn, store)
     d.open(trade()), d.open(trade(**EMA)), d.open(trade(**EMA))
     conn.execute("UPDATE position SET opened_at = opened_at - interval '3 hours'")
-    d.manage(both(QUIET))
+    d.manage(bars(QUIET))
     assert [e["event"] for e in store.events] == ["opened"] * 3 + ["closed"]
     d.price = D("1.276")
-    d.manage(both(QUIET))
+    d.manage(bars(QUIET))
     assert rows(conn, "position WHERE status = 'open'") == 0
 
 
@@ -180,7 +176,7 @@ def test_overnight_loss_counts_today(conn):
 def test_halt_closes_the_open_trade(conn):
     store = opened(conn)
     conn.execute("UPDATE position SET units = 10000")
-    desk(conn, store, "1.2765").manage(both(QUIET))
+    desk(conn, store, "1.2765").manage(bars(QUIET))
     assert store.events[-1]["reason"] == "risk_halt"
     assert conn.execute("SELECT status, exit_reason, exit_price FROM position").fetchone() == ("closed", "risk_halt", D("1.27640"))
 
@@ -195,7 +191,7 @@ def test_halt_closes_the_open_trade(conn):
 ])
 def test_exits(conn, t, path, price, why, exit_):
     store = opened(conn, t, hours_ago=len(path))
-    desk(conn, store, price).manage(both(*path))
+    desk(conn, store, price).manage(bars(*path))
     assert (store.events[-1]["event"], store.events[-1]["reason"]) == ("closed", why)
     assert conn.execute("SELECT exit_price FROM position").fetchone()[0] == D(exit_)
     assert rows(conn, "fill") == 2
@@ -203,13 +199,13 @@ def test_exits(conn, t, path, price, why, exit_):
 
 def test_bars_before_the_entry_are_ignored(conn):
     store = opened(conn, hours_ago=1)
-    desk(conn, store).manage(both((1.28, 1.31, 1.25, 1.28), QUIET))
+    desk(conn, store).manage(bars((1.28, 1.31, 1.25, 1.28), QUIET))
     assert rows(conn, "fill") == 1
 
 
 def test_trade_closes_before_a_high_impact_event(conn):
     store = opened(conn, exit_by=NOW - timedelta(minutes=5))
-    desk(conn, store).manage(both(QUIET))
+    desk(conn, store).manage(bars(QUIET))
     assert store.events[-1]["reason"] == "event"
 
 
@@ -217,7 +213,7 @@ def test_posaidon_own_trade_is_left_alone(conn):
     conn.execute("INSERT INTO position (instrument, side, units, entry_price, stop_price, target_price) VALUES ('GBPUSD', 'BUY', 1, 1.29, 1.285, 1.4)")
     store = Store()
     d = desk(conn, store)
-    d.manage(both(QUIET)), d.open(trade("short", 1.28, 1.29, 1.26))
+    d.manage(bars(QUIET)), d.open(trade("short", 1.28, 1.29, 1.26))
     assert rows(conn, "fill") == 0 and store.events[-1]["reason"] == "a trade in the other direction is open"
 
 
@@ -230,6 +226,6 @@ def test_stale_price_stops_everything(monkeypatch, conn):
     monkeypatch.setattr(pt, "market_open", lambda now: True)
     monkeypatch.setattr(pt, "last_price", lambda: (1.28, NOW - timedelta(hours=1)))
     store = Store([trade()])
-    assert pt.trade_on_paper(store, both(QUIET), "h", "e") == 1 and not store.events and rows(conn, "position") == 0
+    assert pt.trade_on_paper(store, bars(QUIET), "h", "e") == 1 and not store.events and rows(conn, "position") == 0
 
 

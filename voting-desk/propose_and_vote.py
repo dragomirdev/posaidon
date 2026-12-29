@@ -1,8 +1,7 @@
 # Databricks notebook source
 # MAGIC %md
 # MAGIC # Strategy desk: propose trades, then vote
-# MAGIC 3 hourly strategies look for a fresh GBP/USD signal, and the 9 AI agents vote on each one. No order is placed.
-# MAGIC The 4th, EMA 5/8/13, works on 5-minute candles and needs a job of its own: see the README of this folder.
+# MAGIC 4 rule-based strategies look for a fresh GBP/USD signal, and the 9 AI agents vote on each one. No order is placed.
 # MAGIC The first run also back-tests the strategies and saves the result. Set `review` to **yes** about once a month to repeat it.
 # MAGIC Run it a few minutes after an hour closes, on a weekday, after `load_bronze`.
 

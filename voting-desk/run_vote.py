@@ -28,9 +28,9 @@ def main() -> int:
     return 1 if vote_on_waiting(store, llm) else 0
 
 
-def vote_on_waiting(store, llm, wanted=lambda strategy: True) -> int:
-    """Votes on every fresh proposal without a decision, if its strategy is wanted. Returns how many failed."""
-    waiting, failed = [r for r in store.pending() if wanted(r["strategy"])], 0
+def vote_on_waiting(store, llm) -> int:
+    """Votes on every fresh proposal without a decision. Returns how many failed."""
+    waiting, failed = store.pending(), 0
     print(f"{len(waiting)} proposal(s) waiting")
     for row in waiting:
         try:

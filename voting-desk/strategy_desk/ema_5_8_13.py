@@ -1,4 +1,4 @@
-"""EMA 5/8/13 on 5-minute candles, version 5: the first candle that lies wholly on one side of all 3 averages.
+"""EMA 5/8/13 on 1-hour candles, version 6: the first candle that lies wholly on one side of all 3 averages.
 
 posaidon's own desk (src/desk/rules.py) has the older versions 3 and 4, which enter and trail differently.
 """
@@ -7,11 +7,10 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .bars import wilder
+from .bars import HOUR, wilder
 from .signal import Signal
 
 PIP = 0.0001
-BAR = pd.Timedelta(minutes=5)
 OPEN_FROM, OPEN_TO = 7 * 60, 17 * 60      # minutes UTC; the candle must close inside
 LOOK_BACK = 15                            # skip a close beyond the range of this many candles
 ATR_STOP, MIN_STOP, TARGET = 2.5, 35, 35  # stop: 2.5 ATR(14), at least 35 pips
@@ -23,7 +22,7 @@ def signals(b: pd.DataFrame) -> list[Signal]:
     ema = pd.concat([c.ewm(span=n, adjust=False, min_periods=n).mean() for n in (5, 8, 13)], axis=1, keys=(5, 8, 13))
     atr = wilder(pd.concat([b["high"] - b["low"], (b["high"] - prev).abs(), (b["low"] - prev).abs()], axis=1).max(axis=1), 14)
     above, below = b["low"] > ema.max(axis=1), b["high"] < ema.min(axis=1)
-    end = b.index + BAR
+    end = b.index + HOUR
     minute = end.hour * 60 + end.minute
     allowed = (end.weekday < 5) & (minute >= OPEN_FROM) & (minute <= OPEN_TO) & (np.arange(len(b)) > LOOK_BACK + 14)
     chasing_up = c > b["high"].rolling(LOOK_BACK).max().shift()
@@ -33,7 +32,7 @@ def signals(b: pd.DataFrame) -> list[Signal]:
         for i in np.flatnonzero(whole & ~whole.shift(fill_value=False) & ~chasing & allowed):
             close, risk = c.iloc[i], max(ATR_STOP * atr.iloc[i], MIN_STOP * PIP)
             out.append(Signal(end[i], "long" if s == 1 else "short", close, close - s * risk, close + s * TARGET * PIP,
-                f"The first whole 5-minute candle {'above' if s == 1 else 'below'} EMA 5, 8 and 13 ({ema[5].iloc[i]:.5f}, "
+                f"The first whole hourly candle {'above' if s == 1 else 'below'} EMA 5, 8 and 13 ({ema[5].iloc[i]:.5f}, "
                 f"{ema[8].iloc[i]:.5f}, {ema[13].iloc[i]:.5f}), and its close is inside the range of the last {LOOK_BACK} candles. "
                 f"Stop {risk / PIP:.0f} pips, target {TARGET} pips, with a trailing stop from {TRAIL_FROM} pips of profit."))
     return sorted(out, key=lambda x: x.at)

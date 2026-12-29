@@ -10,20 +10,18 @@ URL = "https://query1.finance.yahoo.com/v8/finance/chart/GBPUSD=X"
 HOUR = pd.Timedelta(hours=1)
 
 
-BAR = {"1h": HOUR, "5m": pd.Timedelta(minutes=5)}
-DAYS = {"1h": 729, "5m": 59}         # the most Yahoo gives
 
 
-def fetch(feed: str, now: datetime | None = None) -> pd.DataFrame:
-    """Finished bars from Yahoo Finance (unofficial, no key). Index = bar start, UTC."""
-    r = requests.get(URL, params={"interval": feed, "range": f"{DAYS[feed]}d"}, timeout=60,
+def fetch_hourly(now: datetime | None = None) -> pd.DataFrame:
+    """Finished hourly bars from Yahoo Finance (unofficial, no key, about 2 years at most). Index = bar start, UTC."""
+    r = requests.get(URL, params={"interval": "1h", "range": "729d"}, timeout=60,
                      headers={"User-Agent": "Mozilla/5.0"})
     r.raise_for_status()
     result = r.json()["chart"]["result"][0]
     quote = result["indicators"]["quote"][0]
     b = pd.DataFrame({k: quote[k] for k in ("open", "high", "low", "close")},
                      index=pd.to_datetime(result["timestamp"], unit="s", utc=True))
-    return clean(b, now or datetime.now(timezone.utc), BAR[feed])
+    return clean(b, now or datetime.now(timezone.utc))
 
 
 def last_price() -> tuple[float, datetime]:
@@ -34,10 +32,10 @@ def last_price() -> tuple[float, datetime]:
     return meta["regularMarketPrice"], datetime.fromtimestamp(meta["regularMarketTime"], timezone.utc)
 
 
-def clean(b: pd.DataFrame, now: datetime, step: pd.Timedelta = HOUR) -> pd.DataFrame:
+def clean(b: pd.DataFrame, now: datetime) -> pd.DataFrame:
     b = b.dropna()
-    b = b[b.index == b.index.floor(step)]         # an odd time is a last quote, not a bar
-    b = b[b.index + step <= pd.Timestamp(now)]                    # drop the bar that is still forming
+    b = b[b.index == b.index.floor("h")]         # an odd time is a last quote, not a bar
+    b = b[b.index + HOUR <= pd.Timestamp(now)]                    # drop the bar that is still forming
     b = b[~b.index.duplicated(keep="last")].sort_index()
     top, bottom = b[["open", "close", "high"]].max(axis=1), b[["open", "close", "low"]].min(axis=1)
     return b.assign(high=top, low=bottom)

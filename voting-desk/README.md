@@ -74,10 +74,11 @@ plain rules with no AI model, so the same code can be back-tested. The AI part i
 | `trend_ema_adx`, 4h | The BUY conditions from Part 1 (price, EMA 20, 50 and 200 in order, ADX over 25, +DI over -DI, ROC over 0, RSI 50 to 70), mirrored for shorts. Stop 2 ATR, target 1:2. | 120 hours |
 | `range_mean_reversion`, 4h | ADX under 20 and a close outside the Bollinger band (20, 2) with RSI under 35 or over 65. Stop 1.5 ATR, target the 20-bar average, at least 1:1. | 48 hours |
 | `london_breakout`, 1h | First hourly close between 07:00 and 10:00 London time outside the overnight range. Stop on the other side, target 1:2. | 12 hours |
-| `ema_5_8_13`, 5m | The first whole candle, wicks included, above EMA 5, 8 and 13 (below for a short), closing 07:00 to 17:00 UTC, unless it closes beyond the last 15 candles. Stop 2.5 ATR(14) but at least 35 pips, target 35 pips. From a close 20 pips in profit, the stop trails the best close by 11.5 pips. | no time limit |
+| `ema_5_8_13`, 1h | The first whole candle, wicks included, above EMA 5, 8 and 13 (below for a short), closing 07:00 to 17:00 UTC, unless it closes beyond the last 15 candles. Stop 2.5 ATR(14) but at least 35 pips, target 35 pips. From a close 20 pips in profit, the stop trails the best close by 11.5 pips. | no time limit |
 
-`ema_5_8_13` is version 5. It has limits of its own: up to 3 trades open at once, no new trade within 30 minutes of a
+`ema_5_8_13` is version 6. It has limits of its own: up to 3 trades open at once, no new trade within 30 minutes of a
 high-impact event or when the event calendar is out of date, and none after its closed trades have lost 120 pips in a day (UTC).
+Version 5 had the same rules on 5-minute candles, but a run every 5 minutes could use up the Free Edition's compute allowance.
 Versions 3 and 4 in `strategies/` belong to posaidon's own desk and have different rules.
 
 Run it a few minutes after an hour closes, on weekdays, after the Bronze load:
@@ -85,7 +86,7 @@ Run it a few minutes after an hour closes, on weekdays, after the Bronze load:
     python run_strategies.py --bronze posaidon.bronze --desk posaidon.voting_desk --warehouse ID
 
 The first run needs `--review`, which creates `strategy_reviews` and saves a back-test of each strategy. Repeat it about once
-a month. A signal older than 1 hour is dropped (10 minutes for `ema_5_8_13`), and running twice in the same hour adds nothing twice.
+a month. A signal older than 1 hour is dropped, and running twice in the same hour adds nothing twice.
 
 ### Schedule
 
@@ -93,15 +94,6 @@ Signals expire after 1 hour, so run it every hour. In Databricks, create a job w
 path `run_strategies.py` in this folder, the 3 parameters above, and a serverless environment with `databricks-sdk>=0.180`,
 `pandas>=2.2` and `requests`. Cron `0 20 * ? * MON-FRI`, time zone Europe/London, at most 1 run at a time. That is 10 minutes
 after the hourly Bronze load. A run with no signal calls no model and takes under a minute.
-
-`ema_5_8_13` needs a second job: the same script and parameters plus `--feed 5m`, cron `20 0/5 7-16 ? * MON-FRI`, time zone UTC,
-at most 1 run at a time. Each job votes only on its own strategies. A run without a signal reads only prices and ends, so it wakes
-neither the warehouse nor Lakebase.
-
-- **Free Edition:** that is 120 runs a day, and Databricks does not publish the compute allowance. If you go over it, all your
-  compute stops for the rest of the day, the hourly jobs included. If that happens, pause this job.
-- The candle that closes at exactly 17:00 UTC is not checked, because the last run is at 16:55.
-- Runs take time to start, so the entry is some seconds to minutes after the candle closes.
 
 ### Paper trades
 
@@ -125,24 +117,24 @@ fault in the job could affect both. The separate `posaidon-risk` app avoids that
 Edition. Move the check there before you consider real money. If you have run `src/desk/02b_lakebase_roles.sql`, the database
 refuses risk checks from this job, and it opens nothing.
 
-- Exits are checked by the hourly job, and by a 5-minute run that has a signal, so an exit is found up to an hour late. It is booked at the stop or target price, or at the open after a gap.
-- Price moves between the entry and the next whole bar (1 hour, or 5 minutes for `ema_5_8_13`) are not seen, unless the price is still past the stop at the next run.
+- The run is hourly, so an exit is found up to an hour late. It is booked at the stop or target price, or at the open after a gap.
+- Price moves between the entry and the next full hour are not seen, unless the price is still past the stop at the next run.
 - Don't run `posaidon-desk-cycle` at the same time. It manages any open trade by its own rules, including one opened here.
 
 ### Back-test, 14 March 2024 to 28 December 2026
 
-Hourly Yahoo bars (5-minute bars for `ema_5_8_13`, of which Yahoo gives only about 60 days), 2 pips of cost per trade (1.5 spread, 0.5 slippage). R is the amount risked on one trade.
+Hourly Yahoo bars, 2 pips of cost per trade (1.5 spread, 0.5 slippage). R is the amount risked on one trade.
 
 | Strategy | Trades | Won | Average per trade | Net pips | Worst fall | Gate |
 |---|---|---|---|---|---|---|
 | `trend_ema_adx` | 173 | 36% | -0.129 R | -1,056 | 30.7 R | not passed |
 | `range_mean_reversion` | 53 | 43% | +0.003 R | +108 | 7.7 R | not passed |
 | `london_breakout` | 548 | 47% | +0.042 R | +333 | 20.0 R | not passed |
-| `ema_5_8_13`, from 7 October 2026 only | 233 | 60% | -0.114 R | -931 | 37.4 R | not passed |
+| `ema_5_8_13` | 726 | 60% | -0.025 R | -776 | 36.7 R | not passed |
 
 **No strategy has a proven edge.** The gate needs 100 trades, a profit in both halves of the period, and a result unlikely to
-be luck (t of at least 2). The London breakout reached 0.87. EMA 5/8/13 was -2.06, a loss, but on
-less than 3 months of prices. All proposals still go to the vote, labelled
+be luck (t of at least 2). The London breakout reached 0.87. EMA 5/8/13 was -0.77:
+it gains less than 1 pip per trade before costs. All proposals still go to the vote, labelled
 "back-test not passed", and every such decision carries a paper-only warning.
 
 - The rule numbers were fixed before the first test and not tuned. Trying many settings on the same data would find a
