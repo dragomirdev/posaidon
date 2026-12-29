@@ -95,9 +95,9 @@
 <rect x="1050" y="379" width="250" height="140" rx="14" fill="#F1ECFB" stroke="#6D28D9" stroke-width="2"/>
 <text x="1066" y="408" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#14213D" text-anchor="start">Learning lab · after 22:20</text>
 <text x="1066" y="431" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14.5" font-weight="600" fill="#6D28D9" text-anchor="start">research.* + MLflow + Jobs</text>
-<text x="1066" y="457" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Scores each decision against the</text>
-<text x="1066" y="478" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">price 1 h and 4 h later; backtests;</text>
-<text x="1066" y="499" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Codex drafts rule versions</text>
+<text x="1066" y="457" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">Scores decisions 1 h and 4 h later;</text>
+<text x="1066" y="478" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">backtests. New rule versions</text>
+<text x="1066" y="499" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#5B6475" text-anchor="start">drafted, you promote them</text>
 <path d="M370,243 H416" fill="none" stroke="#14213D" stroke-width="2.5" marker-end="url(#ah)"/>
 <path d="M370,580 H385 V464 H416" fill="none" stroke="#5B6475" stroke-width="2.5" marker-end="url(#ah)"/>
 <rect x="400" y="589" width="920" height="365" rx="20" fill="#F8FAFD" stroke="#336791" stroke-width="2.5"/>
