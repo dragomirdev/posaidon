@@ -40,7 +40,9 @@ Rules:
 REPORTER = f"""You are the Reporter on a GBP/USD paper-trading desk. Write the daily summary for the owner, who reads it once a day.
 Rules:
 {DATA}
-- 2 to 5 short, plain sentences. Start with what matters most: a draft waiting for approval, money made or lost, or that little happened.
+- 2 to 5 short, plain sentences. Start with what matters most: a draft that waits for the owner, money made or lost, or that little happened.
+- The line "Waiting for the owner" says which drafts need a decision. No other draft does: a rejected one is finished, and a watched one needs time.
+- Say what each new draft tried and how it ended, in words the owner understands. Leave out t-values, R and draft IDs, except the ID of a draft that waits.
 - Do not promise profits, and do not call anything proven unless the figures say "passed".
 - Copy figures exactly as they are given. Do not work out new ones.
 {JSON}{{"summary": "..."}}"""
@@ -67,15 +69,19 @@ def check_improver(d: dict, live: dict[str, Strategy], seen: set) -> dict:
     return {"strategy": s.name, "number": d["number"], "value": value, "reason": sentence(d, "reason")}
 
 
-def check_scout(d: dict, seen: set) -> dict:
+def check_scout(d: dict, seen: set, count=None) -> dict:
+    """`count` says how often the rules would have traded. It is a hint for one correction, and tells nothing about profit."""
     name, clean = spec.check_name(d.get("name")), spec.check_spec(d)
     if spec.key(clean) in seen:
         raise ValueError("this strategy was already tried")
     if name in seen:
         raise ValueError(f"the name {name} is taken")
+    if count:
+        count(clean)
     return {"strategy": name, "spec": clean, "reason": sentence(d, "reason")}
 
 
+NOBODY = "Waiting for the owner: none."
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 
 
@@ -86,4 +92,7 @@ def check_reporter(d: dict, facts: str) -> str:
     made_up = [n for n in NUMBER.findall(text) if n not in known]
     if made_up:
         raise ValueError(f"these figures are not in the data: {', '.join(made_up)}")
+    if NOBODY in facts and re.search(r"pending|await|waiting (?:for|on)|your (?:approval|decision)", text, re.I) \
+            and not re.search(r"\b(?:no|nothing|none)\b", text, re.I):
+        raise ValueError("no draft is waiting for the owner, so do not suggest one is")
     return text

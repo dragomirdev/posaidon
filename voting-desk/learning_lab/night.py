@@ -44,7 +44,23 @@ def results_text(store, since: str) -> tuple[str, int]:
 def draft_line(d: dict) -> str:
     what = spec.describe(d["definition"]) if d["agent"] == "strategy_scout" else \
         ", ".join(f"{k}={v}" for k, v in d["definition"].items())
-    return f"{d['strategy']} v{d['version']}: {what} -> {d['status']}"
+    past = json.loads(d["results"])["draft"]["design"] if d["results"] else None       # the design part only, never the exam
+    how = f", {past['trades']} past trades" + (f" of {past['avg_r']:+.3f} R" if past["avg_r"] is not None else "") if past else ""
+    return f"{d['strategy']} v{d['version']}: {what} -> {d['status']}{how}"
+
+
+def trades_often_enough(bars):
+    """Sends the Scout back once if its rules would hardly ever trade, or all the time."""
+    past = bars[bars.index < bt.cut(bars)]
+    years, asked = (past.index[-1] - past.index[0]).days / 365, []
+
+    def count(definition):
+        n = len(spec.signals(past, definition))
+        if not asked and not 40 <= n / max(years, 0.1) <= 400:
+            asked.append(n)
+            raise ValueError(f"these rules would trade {n / max(years, 0.1):.0f} times a year; 40 to 400 is wanted, so "
+                             f"{'loosen or drop a condition' if n / max(years, 0.1) < 40 else 'add or tighten a condition'}")
+    return count
 
 
 def tested(bars, s: Strategy, base: dict | None, tried: int) -> dict:
@@ -113,12 +129,13 @@ def night(store, llm, bars: pd.DataFrame, since: str, say=print) -> str:
         have = "\n".join(f"{n}: {s.rules}" for n, s in strategies.items())
         try:
             a = ask(llm, agents.MODEL, agents.SCOUT, f"STRATEGIES THE DESK HAS\n{have}\n\nEARLIER DRAFTS\n{history}",
-                    lambda d: agents.check_scout(d, seen))
+                    lambda d, c=trades_often_enough(bars): agents.check_scout(d, seen, c))
             new.append(({"agent": "strategy_scout", "strategy": a["strategy"], "version": 1, "definition": a["spec"], "reason": a["reason"]}, None))
         except ModelError as e:
             failed.append(f"Strategy Scout: {e}")
 
     # 3. Backtester: tonight's drafts on past prices
+    owner = []
     for d, base_trades in new:
         tried = len(earlier) + len(new)
         base = None if base_trades is None else bt.parts(bars, base_trades)
@@ -130,6 +147,8 @@ def night(store, llm, bars: pd.DataFrame, since: str, say=print) -> str:
                f"Backtester: {result['status']}, {result['why']}."
         facts.append(line)
         say(line)
+        if result["status"] == "passed":
+            owner.append(row["draft_id"])
 
     # ... and the open drafts of earlier nights on prices from after they were written
     waiting = [d for d in earlier if d["status"] != "rejected" and d["decision"] is None][-WATCHED:]
@@ -141,10 +160,13 @@ def night(store, llm, bars: pd.DataFrame, since: str, say=print) -> str:
         dr.add(store, "draft_checks", {"draft_id": d["draft_id"], "at": dr.now(), "trades": f["trades"], "avg_r": f["avg_r"],
                                        "net_pips": f["net_pips"], "live_trades": b["trades"], "live_avg_r": b["avg_r"]})
         ready = f["trades"] >= bt.READY and (f["avg_r"] or 0) > max(0, b["avg_r"] or 0)
+        if ready or d["status"] == "passed":
+            owner.append(d["draft_id"])
         facts.append(f"Draft {d['draft_id']} ({d['strategy']} v{d['version']}, {d['status']}): {f['trades']} trades on new prices, "
                      f"net {f['net_pips']:+.0f} pips." + (" READY for your decision." if ready else f" It needs {bt.READY} before a decision."))
     approved = [d for d in earlier if d["decision"] == "approve"]
     facts.append(f"Drafts so far: {len(earlier) + len(new)} written, {len(waiting)} being watched, {len(approved)} approved.")
+    facts.append(f"Waiting for the owner: {', '.join(owner)}." if owner else agents.NOBODY)
     facts += [f"FAILED tonight: {f[:300]}" for f in failed]
 
     # 4. Reporter

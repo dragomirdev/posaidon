@@ -104,6 +104,17 @@ def test_the_reporter_cannot_invent_figures():
     assert agents.check_reporter({"summary": "We closed 3 trades for +1.25 USD."}, "3 closed, +1.25 USD")
     with pytest.raises(ValueError):
         agents.check_reporter({"summary": "We closed 4 trades."}, "3 closed")
+    with pytest.raises(ValueError):
+        agents.check_reporter({"summary": "Two drafts are pending approval."}, agents.NOBODY)
+    assert agents.check_reporter({"summary": "Nothing is waiting for you."}, agents.NOBODY)
+
+
+def test_the_scout_is_sent_back_once_when_its_rules_hardly_trade():
+    from learning_lab.night import trades_often_enough
+    count, rare = trades_often_enough(walk(3000)), spec.check_spec({**RULE, "long": [["rsi", ">", 99], ["adx", ">", 59]]})
+    with pytest.raises(ValueError, match="loosen"):
+        count(rare)
+    count(rare)
 
 
 class Store:
