@@ -105,28 +105,28 @@
 <rect x="816" y="586" width="468" height="27" rx="8" fill="#FFFFFF" stroke="#6D28D9" stroke-width="1.2"/>
 <path d="M802,599.5 H816" fill="none" stroke="#6D28D9" stroke-width="2"/>
 <text x="828" y="604" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="700" fill="#14213D" text-anchor="start">Post-Trade Analyst</text>
-<text x="972" y="604" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">scores every agent</text>
-<text x="1272" y="604" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="800" fill="#5B6475" text-anchor="end"></text>
+<text x="972" y="604" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">scores votes in code, adjusts weights</text>
+<text x="1272" y="604" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="800" fill="#6D28D9" text-anchor="end">AI + CODE</text>
 <rect x="816" y="618" width="468" height="27" rx="8" fill="#FFFFFF" stroke="#6D28D9" stroke-width="1.2"/>
 <path d="M802,631.5 H816" fill="none" stroke="#6D28D9" stroke-width="2"/>
-<text x="828" y="636" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="700" fill="#14213D" text-anchor="start">Backtester</text>
-<text x="972" y="636" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">tests strategies on past prices, with costs</text>
-<text x="1272" y="636" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="800" fill="#5B6475" text-anchor="end"></text>
+<text x="828" y="636" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="700" fill="#14213D" text-anchor="start">Algorithm Improver</text>
+<text x="972" y="636" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">drafts one changed number a night</text>
+<text x="1272" y="636" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="800" fill="#6D28D9" text-anchor="end">AI</text>
 <rect x="816" y="650" width="468" height="27" rx="8" fill="#FFFFFF" stroke="#6D28D9" stroke-width="1.2"/>
 <path d="M802,663.5 H816" fill="none" stroke="#6D28D9" stroke-width="2"/>
-<text x="828" y="668" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="700" fill="#14213D" text-anchor="start">Algorithm Improver</text>
-<text x="972" y="668" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">one rule change at a time, for you to approve</text>
-<text x="1272" y="668" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="800" fill="#5B6475" text-anchor="end"></text>
+<text x="828" y="668" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="700" fill="#14213D" text-anchor="start">Strategy Scout</text>
+<text x="972" y="668" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">drafts one new strategy a night</text>
+<text x="1272" y="668" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="800" fill="#6D28D9" text-anchor="end">AI</text>
 <rect x="816" y="682" width="468" height="27" rx="8" fill="#FFFFFF" stroke="#6D28D9" stroke-width="1.2"/>
 <path d="M802,695.5 H816" fill="none" stroke="#6D28D9" stroke-width="2"/>
-<text x="828" y="700" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="700" fill="#14213D" text-anchor="start">Strategy Scout</text>
-<text x="972" y="700" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">looks for new kinds of strategy</text>
-<text x="1272" y="700" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="800" fill="#5B6475" text-anchor="end"></text>
+<text x="828" y="700" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="700" fill="#14213D" text-anchor="start">Backtester</text>
+<text x="972" y="700" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">tests every draft on past prices</text>
+<text x="1272" y="700" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="800" fill="#5B6475" text-anchor="end">CODE</text>
 <rect x="816" y="714" width="468" height="27" rx="8" fill="#FFFFFF" stroke="#6D28D9" stroke-width="1.2"/>
 <path d="M802,727.5 H816" fill="none" stroke="#6D28D9" stroke-width="2"/>
 <text x="828" y="732" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="700" fill="#14213D" text-anchor="start">Reporter</text>
 <text x="972" y="732" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">writes the daily summary</text>
-<text x="1272" y="732" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="800" fill="#5B6475" text-anchor="end"></text>
+<text x="1272" y="732" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="800" fill="#6D28D9" text-anchor="end">AI</text>
 <path d="M802,584 V727.5" fill="none" stroke="#6D28D9" stroke-width="2"/>
 <path d="M370,243 H416" fill="none" stroke="#14213D" stroke-width="2.5" marker-end="url(#ah)"/>
 <path d="M370,580 H385 V464 H416" fill="none" stroke="#5B6475" stroke-width="2.5" marker-end="url(#ah)"/>
@@ -300,5 +300,9 @@
 <text x="1034" y="2228" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13" font-weight="400" fill="#5B6475" text-anchor="start">RAG memory · leak test</text>
 <text x="40" y="2297" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12" font-weight="400" fill="#5B6475" text-anchor="start">Databricks™, Delta Lake, Lakebase, Lakeflow, Unity Catalog, AI Search, AI/BI and MLflow are trademarks of Databricks, Inc. Claude® is a trademark of Anthropic.</text>
 <text x="40" y="2317" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12" font-weight="400" fill="#5B6475" text-anchor="start">OpenAI and GPT are trademarks of OpenAI. Llama is a trademark of Meta Platforms, Inc. Illustrative architecture for demonstration only – not financial advice.</text>
+<path d="M1332,650 H1360" stroke="#FFFFFF" stroke-width="9"/>
+<path d="M1372,1946 H1388" stroke="#FFFFFF" stroke-width="9"/>
+<path d="M1300,650 H1440 V1946 H1324" fill="none" stroke="#B45309" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#aha)"/>
+<text x="1432" y="860" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="600" fill="#B45309" text-anchor="middle" transform="rotate(-90 1432 860)">drafts, only if you approve</text>
 </g>
 </svg>
