@@ -128,15 +128,17 @@ Hourly Yahoo bars, 2 pips of cost per trade (1.5 spread, 0.5 slippage). R is the
 | `trend_ema_adx` | 173 | 36% | -0.129 R | -1,056 | 30.7 R | not passed |
 | `range_mean_reversion` | 53 | 43% | +0.003 R | +108 | 7.7 R | not passed |
 | `london_breakout` | 548 | 47% | +0.042 R | +333 | 20.0 R | not passed |
+| `ema_5_8_13` | 232 | 41% | -0.060 R | -429 | 15.6 R | not passed |
 
 **No strategy has a proven edge.** The gate needs 100 trades, a profit in both halves of the period, and a result unlikely to
-be luck (t of at least 2). The London breakout reached 0.87. Its proposals and the others still go to the vote, labelled
+be luck (t of at least 2). The London breakout reached 0.87. EMA 5/8/13 was -2.29, a clear loss:
+it roughly broke even before costs, and 5 in 6 of its trades ended with the session, not at the stop or target. Its proposals and the others still go to the vote, labelled
 "back-test not passed", and every such decision carries a paper-only warning.
 
 - The rule numbers were fixed before the first test and not tuned. Trying many settings on the same data would find a
   winner by chance, so test any new version on later data too.
 - The back-test skips the news filter, the votes and overnight financing. Overlapping trades are counted separately.
-- TR-007, the trailing stop, is still pending in Part 1 and is not used. The 2% daily loss limit (TR-008) is applied to paper trades.
+- TR-007, the trailing stop, is still pending in Part 1. Only `ema_5_8_13` uses one. The 2% daily loss limit (TR-008) is applied to paper trades.
 - Carry, momentum after data surprises, and correlation from Part 2 are not built.
 
 ## Known limits
