@@ -2,7 +2,7 @@
 
 Posaidon is an experimental, multi-agent trading desk for **GBP/USD**, built entirely on the Databricks™ platform and designed to run on the **free Databricks account (Free Edition)**. A rule engine proposes a trade, one or more AI models vote **BUY, SELL or HOLD**, a risk service has the final word, and every decision, vote and trade is recorded so it can be explained later.
 
-![Posaidon architecture: 9 AI agents and their data sources, Lakehouse, Lakebase, decision service, RAG knowledge layer and AI/BI dashboard](docs/posaidon_architecture.png)
+![Posaidon architecture: 9 data agents, 9 voting agents and 5 Learning lab agents around the Lakehouse, Lakebase, decision service, RAG knowledge layer and AI/BI dashboard](docs/posaidon_architecture.png)
 
 *The full architecture (Parts 2 and 6–8). An editable vector version is in [`docs/posaidon_architecture.svg`](docs/posaidon_architecture.svg).*
 
@@ -48,7 +48,13 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 
 ## 1. How it works
 
-The full architecture is in [the diagram at the top of this page](#posaidon--an-ai-trading-desk-on-databricks). It uses the desk names from Part 2 of the series:
+The full architecture is in [the diagram at the top of this page](#posaidon--an-ai-trading-desk-on-databricks). Three separate teams of agents work in it:
+
+- **Team A, 9 data agents**, collect the data. They follow fixed rules and use no AI model.
+- **Team B, 9 voting agents**, are AI agents. There is one for each of the same 9 topics, and each votes on every trade the voting desk proposes.
+- **Team C, 5 Learning lab agents**, improve the rules every weeknight. Four use an AI model, and the Backtester follows fixed rules.
+
+The diagram uses the desk names from Part 2 of the series:
 
 | Desk in the diagram | What it is in this repository |
 |---|---|
