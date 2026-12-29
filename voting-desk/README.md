@@ -162,6 +162,39 @@ It does not change a strategy's rules, the thresholds or the risk limits. Those 
 it takes weeks of decisions before a weight says much about an agent. The lab shows whether an agent followed the price, not whether
 the trades made money.
 
+## The 5 Learning lab agents
+
+The last step of the nightly job (`src/desk/44_learning_lab.py`, code in `learning_lab/`) runs the Learning lab from Part 2.
+
+| Agent | AI model | Each night it |
+|---|---|---|
+| Post-Trade Analyst | GPT OSS 120B | reads the scored votes and closed paper trades and writes a lesson. The weights above are its plain-code half |
+| Algorithm Improver | GPT OSS 120B | suggests one changed number in one strategy |
+| Strategy Scout | GPT OSS 120B | describes one new strategy |
+| Backtester | none, on purpose: it marks the others' work | tests both drafts on past prices, and earlier drafts on new prices |
+| Reporter | GPT OSS 120B | writes the day's summary. Code refuses any figure that is not in the data |
+
+**Nothing they write goes live by itself.** Both suggestions are rows in `strategy_drafts`. Open the notebook `approve_draft`, enter
+the draft's ID and choose `approve`: from the next hourly run it trades on paper, still after the vote and the loss limits.
+`decline` closes a draft, or takes an approved one out again.
+
+**How a draft is judged**
+
+- The AI agents see results from the older 70% of the prices only. The newer 30% is the exam.
+- `rejected`: worse than the live version, or losing, in either part, or fewer than 20 exam trades. `promising`: better in both parts, but not
+  proven. `passed`: also at least 100 trades and a t-value above a bar that rises with every draft ever tested, because among many
+  tries some look good by luck.
+- Drafts that are not rejected are tested again each night on prices from after the day they were written. After 30 such trades with
+  a profit, and better than the live version, the report marks a draft READY. This is the test to trust most.
+- Expect most drafts to be rejected. That is the lab doing its work.
+
+**Limits.** The Improver can only change the numbers listed in `learning_lab/tune.py`, within a range. The Scout writes rules as data
+in a small language (`learning_lab/spec.py`), and no code written by a model is ever run. Neither can touch the loss limits, the vote
+or the size of a trade.
+
+**Compute.** At most 4 questions to an AI model a night, 8 if every answer needs a correction, in one session of a few minutes.
+A second run on the same day writes no second draft.
+
 ## Known limits
 
 - **US payrolls and CPI dates are missing** while the collector for them is paused, so no window protects a trade from

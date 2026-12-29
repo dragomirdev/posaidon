@@ -1,7 +1,8 @@
 """The strategy agents. Each turns finished price bars into signals. Plain rules, no AI model, so they can be back-tested.
 
 The numbers are the usual textbook ones, or come from Part 1. Those of EMA 5/8/13 are its author's. All were
-fixed before the first back-test and not tuned.
+fixed before the first back-test and not tuned. The numbers in each function's heading are the ones the Learning
+lab's Algorithm Improver may suggest changing (learning_lab/tune.py).
 """
 from __future__ import annotations
 
@@ -31,48 +32,48 @@ class Strategy:
     closes_before_news: bool = True
 
 
-def trend(hourly: pd.DataFrame) -> list[Signal]:
+def trend(hourly: pd.DataFrame, adx_min=25, rsi_low=50, rsi_high=70, stop_atr=2, target_r=2) -> list[Signal]:
     b = indicators(to_4h(hourly))
-    long = ((b.close > b.ema20) & (b.ema20 > b.ema50) & (b.ema50 > b.ema200) & (b.adx > 25)
-            & (b.plus_di > b.minus_di) & (b.roc9 > 0) & b.rsi.between(50, 70))
-    short = ((b.close < b.ema20) & (b.ema20 < b.ema50) & (b.ema50 < b.ema200) & (b.adx > 25)
-             & (b.plus_di < b.minus_di) & (b.roc9 < 0) & b.rsi.between(30, 50))
+    long = ((b.close > b.ema20) & (b.ema20 > b.ema50) & (b.ema50 > b.ema200) & (b.adx > adx_min)
+            & (b.plus_di > b.minus_di) & (b.roc9 > 0) & b.rsi.between(rsi_low, rsi_high))
+    short = ((b.close < b.ema20) & (b.ema20 < b.ema50) & (b.ema50 < b.ema200) & (b.adx > adx_min)
+             & (b.plus_di < b.minus_di) & (b.roc9 < 0) & b.rsi.between(100 - rsi_high, 100 - rsi_low))
     out = []
     for side, on in (("long", long), ("short", short)):
         s, above = (1, "above") if side == "long" else (-1, "below")
         for _, r in b[on & ~on.shift(fill_value=False)].iterrows():      # only the bar where the rules first all hold
-            risk = 2 * r.atr
-            out.append(Signal(r.end, side, r.close, r.close - s * risk, r.close + s * 2 * risk,
+            risk = stop_atr * r.atr
+            out.append(Signal(r.end, side, r.close, r.close - s * risk, r.close + s * target_r * risk,
                 f"All trend rules hold for a {side}: price is {above} EMA 20, EMA 20 {above} EMA 50, EMA 50 {above} "
-                f"EMA 200; ADX {r.adx:.0f} is over 25 with {'+DI over -DI' if s == 1 else '-DI over +DI'}; "
-                f"ROC(9) is {r.roc9:+.2f}% and RSI {r.rsi:.0f}. Stop 2 ATR ({risk * 1e4:.0f} pips), target twice that."))
+                f"EMA 200; ADX {r.adx:.0f} is over {adx_min} with {'+DI over -DI' if s == 1 else '-DI over +DI'}; "
+                f"ROC(9) is {r.roc9:+.2f}% and RSI {r.rsi:.0f}. Stop {stop_atr} ATR ({risk * 1e4:.0f} pips), target {target_r} times that."))
     return sorted(out, key=lambda x: x.at)
 
 
-def mean_reversion(hourly: pd.DataFrame) -> list[Signal]:
+def mean_reversion(hourly: pd.DataFrame, adx_max=20, rsi_low=35, stop_atr=1.5, min_rr=1) -> list[Signal]:
     b = indicators(to_4h(hourly))
-    long = (b.adx < 20) & (b.close < b.lower) & (b.rsi < 35)
-    short = (b.adx < 20) & (b.close > b.upper) & (b.rsi > 65)
+    long = (b.adx < adx_max) & (b.close < b.lower) & (b.rsi < rsi_low)
+    short = (b.adx < adx_max) & (b.close > b.upper) & (b.rsi > 100 - rsi_low)
     out = []
     for side, on in (("long", long), ("short", short)):
         s = 1 if side == "long" else -1
         for _, r in b[on & ~on.shift(fill_value=False)].iterrows():
-            risk, reward = 1.5 * r.atr, s * (r.mean20 - r.close)
-            if reward < risk:
+            risk, reward = stop_atr * r.atr, s * (r.mean20 - r.close)
+            if reward < min_rr * risk:
                 continue
             out.append(Signal(r.end, side, r.close, r.close - s * risk, r.mean20,
-                f"The market is ranging (ADX {r.adx:.0f}, under 20) and price closed "
+                f"The market is ranging (ADX {r.adx:.0f}, under {adx_max}) and price closed "
                 f"{'below the lower' if s == 1 else 'above the upper'} Bollinger band with RSI {r.rsi:.0f}. I expect a "
-                f"return to the 20-bar average, {reward * 1e4:.0f} pips away. Stop 1.5 ATR ({risk * 1e4:.0f} pips)."))
+                f"return to the 20-bar average, {reward * 1e4:.0f} pips away. Stop {stop_atr} ATR ({risk * 1e4:.0f} pips)."))
     return sorted(out, key=lambda x: x.at)
 
 
-def london_breakout(hourly: pd.DataFrame) -> list[Signal]:
+def london_breakout(hourly: pd.DataFrame, open_from=7, open_to=10, target_r=2) -> list[Signal]:
     local = hourly.index.tz_convert("Europe/London")
     out = []
     for _, day in hourly.groupby(local.date):
         hour = day.index.tz_convert("Europe/London").hour
-        night, morning = day[hour < 7], day[(hour >= 7) & (hour < 10)]
+        night, morning = day[hour < open_from], day[(hour >= open_from) & (hour < open_to)]
         if len(night) < 6:
             continue
         top, bottom = night["high"].max(), night["low"].min()
@@ -82,9 +83,9 @@ def london_breakout(hourly: pd.DataFrame) -> list[Signal]:
                 continue
             stop = bottom if s == 1 else top
             risk = abs(r.close - stop)
-            out.append(Signal(at + HOUR, "long" if s == 1 else "short", r.close, stop, r.close + s * 2 * risk,
+            out.append(Signal(at + HOUR, "long" if s == 1 else "short", r.close, stop, r.close + s * target_r * risk,
                 f"The first London-morning close {'above' if s == 1 else 'below'} the overnight range "
-                f"({bottom:.4f} to {top:.4f}). Stop at the other side of the range ({risk * 1e4:.0f} pips), target twice that."))
+                f"({bottom:.4f} to {top:.4f}). Stop at the other side of the range ({risk * 1e4:.0f} pips), target {target_r} times that."))
             break                                                       # at most one trade a day
     return out
 

@@ -97,6 +97,8 @@ To run it every hour, click **Schedule** as in step 4 and enter the cron `0 20 *
 
 If you also run posaidon itself, its nightly job scores every decision and vote against the price 1 and 4 hours later, in `posaidon.research.decision_outcome`. It then gives the agents that were right a little more voting weight. [The voting desk README](../voting-desk/README.md#the-learning-lab-adjusts-the-weights) explains the limits.
 
+The same job ends with the 5 Learning lab agents, which suggest one change and one new strategy a night. To use one, open the notebook `approve_draft` in `voting-desk`, press **Run all** to see the drafts, then enter a `draft_id`, choose **approve** and run it again. [How a draft is judged](../voting-desk/README.md#the-5-learning-lab-agents).
+
 **None of the 4 strategies passed its back-test.** Their proposals still go to the vote, labelled as not passed, so treat them as paper trades only. The rules and results are in [the voting desk README](../voting-desk/README.md#the-strategy-desk).
 
 ## Step 7. Optional: put the agents on the Agents page

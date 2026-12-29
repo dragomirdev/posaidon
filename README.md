@@ -203,6 +203,8 @@ The copy does not delete anything from Lakebase. The day's rows stay there as we
 
 **Then the lab learns from the scores, a little each night.** `src/desk/43_adjust_weights.py` gives voting desk agents that were right more often slightly more voting weight, and the others slightly less: at most 0.05 a day, and always between 0.5 and 1.5. It never changes a strategy's rules or a risk limit. [How it works](voting-desk/README.md#the-learning-lab-adjusts-the-weights).
 
+**Last, the 5 Learning lab agents from Part 2 run** (`src/desk/44_learning_lab.py`). The Post-Trade Analyst writes a lesson, the Algorithm Improver suggests one changed number, the Strategy Scout describes one new strategy, the Backtester tests both, and the Reporter writes the day's summary. Their suggestions are drafts for the voting desk's strategies. One trades on paper only after you approve it in the notebook `voting-desk/approve_draft`. [The 5 agents and how a draft is judged](voting-desk/README.md#the-5-learning-lab-agents).
+
 The lab also runs the backtests in `src/desk/50_backtest.py`, which read the Gold features and not the register. You start those yourself, because they have no schedule.
 
 **What happens next, overnight.** The RAG nightly job ([`src/rag/02b_decision_memory.sql`](src/rag/02b_decision_memory.sql)) takes yesterday's rows from `history.decision_cycle`, joins them with `research.decision_outcome`, and writes one short document per decision into `bronze.documents_raw`: what the decision was, how the price moved after 1 hour and 4 hours, and how many agents were right. These follow the normal path (silver → `gold.rag_chunks` → Delta Sync → AI Search index) and become the agents' memory. Two points:
@@ -590,11 +592,11 @@ Ways to save quota: stay on `1h` bars, pause `posaidon-rag-ingest`, keep one vot
 | 14:00 | `posaidon-desk-morning`: starts the three apps (risk, desk MCP, RAG MCP), syncs `strategy_live` |
 | 14:25 | `posaidon-rag-prefetch`: event context for the session (RAG) |
 | 14:30–22:00 | `posaidon-desk-cycle`: once per bar — bars, features, sync, decision |
-| 22:20 | `posaidon-desk-nightly`: prices refreshed, register copied to Delta, outcomes computed, voting desk scored and its agents' weights adjusted |
+| 22:20 | `posaidon-desk-nightly`: prices refreshed, register copied to Delta, outcomes computed, voting desk scored, its agents' weights adjusted, and the 5 Learning lab agents |
 | 23:30 | `posaidon-rag-nightly`: decision memory, re-index, evaluation |
 | next morning | Open the **Posaidon desk** dashboard |
 
-Human-only actions: promoting a strategy version (`posaidon-strategy-promote`) and any change to the rules. Nothing goes live without you.
+Human-only actions: promoting a strategy version (`posaidon-strategy-promote`), approving a Learning lab draft (`voting-desk/approve_draft`) and any change to the rules. Nothing goes live without you.
 
 ---
 

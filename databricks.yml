@@ -195,6 +195,11 @@ resources:
           notebook_task:
             notebook_path: ./src/desk/43_adjust_weights.py
             base_parameters: {apply: "yes"}     # no = only write the report
+        - task_key: learning_lab                # the 5 lab agents: they write drafts, a human approves them
+          depends_on: [{task_key: adjust_weights}]
+          max_retries: 0
+          notebook_task:
+            notebook_path: ./src/desk/44_learning_lab.py
 
     # ---- On demand: switch timeframe, check the network, register, ... -----
     model_endpoints:

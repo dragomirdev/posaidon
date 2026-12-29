@@ -9,6 +9,7 @@ import argparse
 import sys
 from datetime import datetime, timezone
 
+from learning_lab.drafts import use_approved
 from run_vote import vote_on_waiting
 from strategy_desk.bars import fetch_hourly
 from strategy_desk.desk import clear_of_news, label, save_proposals, save_reviews, scan, statuses
@@ -20,6 +21,7 @@ from voting_desk.store import SqlStore
 def once(w, bronze: str, desk: str, warehouse: str, review=False, vote=True, lakebase: tuple | None = None) -> int:
     """Returns how many steps failed. `lakebase` is (host, endpoint); without it no paper trade is opened."""
     store, now = SqlStore(w, warehouse, bronze, desk), datetime.now(timezone.utc)
+    use_approved(store)              # strategies the human approved in the Learning lab
     bars = fetch_hourly()
     if review:
         store.create_tables()
