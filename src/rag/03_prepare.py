@@ -5,9 +5,10 @@
 Purpose
     Turns raw Bronze items into searchable passages, in three stages:
       1. Silver: one clean row per document version in posaidon.silver.documents,
-         with a reliable UTC publication time and a licence flag.
+         with a reliable UTC publication time and a licence flag, without
+         the menus and footers that every page of a site repeats.
       2. Gold:   licensed documents split into passages of roughly 300 to 800
-         tokens and added to posaidon.gold.rag_chunks (new passages only).
+         tokens and written to posaidon.gold.rag_chunks (only new or changed ones).
       3. Sync:   asks the AI Search index to embed the new passages.
     Runs after every collection, and in the nightly job.
 
@@ -114,12 +115,21 @@ repeated = {(r.source, r.p) for r in (paragraphs.groupBy("source", "p").agg(F.co
             .join(sizes, "source").where("n >= 5 AND n >= 0.3 * total").collect())}
 
 
+def repair(match):
+    """UTF-8 read as Latin-1 turns one dash or quote into 2 or 3 odd characters. This turns them back."""
+    try:
+        return match.group().encode("latin-1").decode("utf-8")
+    except UnicodeDecodeError:
+        return match.group()
+
+
 @F.udf(StringType())
-def without_menus(source, body):
-    return "\n\n".join(p.strip() for p in re.split(r"\n\s*\n", body or "") if p.strip() and (source, p.strip()) not in repeated)
+def clean_body(source, body):
+    kept = [p.strip() for p in re.split(r"\n\s*\n", body or "") if p.strip() and (source, p.strip()) not in repeated]
+    return re.sub(r"[\xc2-\xf4][\x80-\xbf]+", repair, "\n\n".join(kept))
 
 
-docs = docs.withColumn("body", without_menus("source", "body"))
+docs = docs.withColumn("body", clean_body("source", "body"))
 print(f"{len(repeated)} repeated menu paragraphs left out")
 
 (docs.select("doc_id", "version", "published_ts", "source", "title", "url", "language",
