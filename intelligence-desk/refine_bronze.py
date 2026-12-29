@@ -1,14 +1,15 @@
 # Databricks notebook source
 # MAGIC %md
 # MAGIC # Intelligence Desk: Bronze to Silver to Gold to Lakebase
-# MAGIC Run it after every `load_bronze`. The voting agents read the result and never touch Bronze.
+# MAGIC Run it after every `load_bronze`. The strategies and the voting agents read the result and never touch Bronze.
 # MAGIC 1. **Silver** `intelligence_facts`: new facts, cleaned and checked. Refused ones go to `intelligence_rejected` with the reason.
 # MAGIC 2. **Gold** `agent_facts`: the lines each voting agent reads, with the changes worked out.
-# MAGIC 3. **Lakebase** `trading_live.agent_facts`: the live copy of Gold. Leave the 2 Lakebase boxes empty to skip this step.
+# MAGIC 3. **Prices** `silver.fx_bars_1h` and `gold.strategy_bars_1h`: checked GBP/USD hours for the strategies. The first run fetches 2 years.
+# MAGIC 4. **Lakebase** `trading_live.agent_facts`: the live copy of Gold. Leave the 2 Lakebase boxes empty to skip this step.
 
 # COMMAND ----------
 
-# MAGIC %pip install -q -U databricks-sdk "psycopg[binary]"
+# MAGIC %pip install -q -U -r requirements.txt databricks-sdk "psycopg[binary]"
 
 # COMMAND ----------
 
@@ -27,12 +28,15 @@ dbutils.widgets.text("lakebase_endpoint", "")
 import sys
 from datetime import datetime, timezone
 
-from intelligence_desk import refine
+from intelligence_desk import prices, refine
 
 spark.conf.set("spark.sql.session.timeZone", "UTC")
-done = refine.run(spark, *(dbutils.widgets.get(x).strip() for x in ("bronze", "silver", "gold")), datetime.now(timezone.utc))
+schemas = [dbutils.widgets.get(x).strip() for x in ("bronze", "silver", "gold")]
+now = datetime.now(timezone.utc)
+done = refine.run(spark, *schemas, now)
 print(f"{done['new']} new Bronze rows: {done['silver']} cleaned into Silver, {done['rejected']} refused {done['reasons'] or ''}")
 print(f"{len(done['gold'])} lines in Gold")
+print(prices.run(spark, *schemas, now))
 
 # COMMAND ----------
 

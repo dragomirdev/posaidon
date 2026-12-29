@@ -10,22 +10,18 @@ URL = "https://query1.finance.yahoo.com/v8/finance/chart/GBPUSD=X"
 HOUR = pd.Timedelta(hours=1)
 
 
-
-
-def fetch_hourly(now: datetime | None = None) -> pd.DataFrame:
-    """Finished hourly bars from Yahoo Finance (unofficial, no key, about 2 years at most). Index = bar start, UTC."""
-    r = requests.get(URL, params={"interval": "1h", "range": "729d"}, timeout=60,
-                     headers={"User-Agent": "Mozilla/5.0"})
-    r.raise_for_status()
-    result = r.json()["chart"]["result"][0]
-    quote = result["indicators"]["quote"][0]
-    b = pd.DataFrame({k: quote[k] for k in ("open", "high", "low", "close")},
-                     index=pd.to_datetime(result["timestamp"], unit="s", utc=True))
+def from_gold(store, now: datetime | None = None) -> pd.DataFrame:
+    """Finished hourly bars from the Gold table, about 2 years. Index = bar start, UTC. `intelligence-desk/refine_bronze` fills it."""
+    rows = store.sql(f"SELECT unix_timestamp(bar_ts), open, high, low, close FROM {store.gold}.strategy_bars_1h ORDER BY bar_ts")
+    if not rows:
+        raise RuntimeError(f"{store.gold}.strategy_bars_1h is empty: run refine_bronze first")
+    b = pd.DataFrame([[float(x) for x in r[1:]] for r in rows], columns=["open", "high", "low", "close"],
+                     index=pd.to_datetime([int(r[0]) for r in rows], unit="s", utc=True))
     return clean(b, now or datetime.now(timezone.utc))
 
 
 def last_price() -> tuple[float, datetime]:
-    """The latest GBP/USD quote and its time."""
+    """The latest GBP/USD quote and its time, straight from Yahoo: a paper order fills at the price of this minute, not of the last hour."""
     r = requests.get(URL, params={"interval": "1m", "range": "1d"}, timeout=60, headers={"User-Agent": "Mozilla/5.0"})
     r.raise_for_status()
     meta = r.json()["chart"]["result"][0]["meta"]

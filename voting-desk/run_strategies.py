@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 from learning_lab.drafts import use_approved
 from run_vote import vote_on_waiting
-from strategy_desk.bars import fetch_hourly
+from strategy_desk.bars import from_gold
 from strategy_desk.desk import clear_of_news, label, save_proposals, save_reviews, scan, statuses
 from strategy_desk.strategies import STRATEGIES
 from voting_desk.llm import DatabricksModel
@@ -22,7 +22,7 @@ def once(w, gold: str, desk: str, warehouse: str, review=False, vote=True, lakeb
     """Returns how many steps failed. `lakebase` is (host, endpoint); without it no paper trade is opened."""
     store, now = SqlStore(w, warehouse, gold, desk, lakebase), datetime.now(timezone.utc)
     use_approved(store)              # strategies the human approved in the Learning lab
-    bars = fetch_hourly()
+    bars = from_gold(store, now)
     if review:
         store.create_tables()
         for r in save_reviews(store, bars):
@@ -55,7 +55,7 @@ def once(w, gold: str, desk: str, warehouse: str, review=False, vote=True, lakeb
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--gold", required=True, help="schema of agent_facts and the RAG index")
+    p.add_argument("--gold", required=True, help="schema of agent_facts, strategy_bars_1h and the RAG index")
     p.add_argument("--desk", required=True)
     p.add_argument("--warehouse", required=True)
     p.add_argument("--review", action="store_true")

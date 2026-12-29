@@ -61,3 +61,14 @@ def test_a_moved_event_leaves_its_old_date():
     rows = [raw("event_calendar", value=None, unit=None, title="FOMC rate decision", at=NOW + timedelta(days=d), seen=NOW - timedelta(days=s))
             for d, s in ((3, 2), (5, 1))]
     assert [g["observed_at"] for g in gold(rows, "event_calendar")] == [NOW + timedelta(days=5)]
+
+
+def test_price_bars_are_checked():
+    from intelligence_desk.prices import check, needs_history
+    at, good = NOW - timedelta(hours=1), dict(open=1.27, high=1.2699, low=1.26, close=1.265)
+    assert check(at, good, NOW) == (1.27, 1.27, 1.26, 1.265)
+    assert not check(at + timedelta(minutes=1), good, NOW) and not check(NOW, good, NOW)
+    assert not check(at, {**good, "close": 12.65}, NOW) and not check(at, {**good, "open": None}, NOW)
+    old = NOW - timedelta(days=700)
+    assert needs_history(None, None, [], NOW) and needs_history(NOW - timedelta(days=30), at, [], NOW)
+    assert needs_history(old, NOW - timedelta(days=9), [at], NOW) and not needs_history(old, at, [NOW], NOW)

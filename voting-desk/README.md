@@ -39,6 +39,10 @@ A trade is also refused when the FX market is closed, the calendar is stale, or 
 | Gold | `gold.agent_facts` | What the GBP/USD strategies' voters need: the newest version of each figure with its changes worked out, the news about sterling, the dollar or the economy, high-impact events and the market regime |
 | Lakebase | `trading_live.agent_facts` | A live copy of Gold, replaced in one transaction |
 
+The strategies read Gold too: `gold.strategy_bars_1h` holds about 2 years of checked GBP/USD hours, built the same way from Bronze
+and Silver. Only the price at which a paper order fills comes straight from Yahoo, because it must be that minute's price.
+If the cleaning has not run, the newest bar is too old and nothing is proposed.
+
 The hourly job reads the Lakebase copy, and reads Gold itself if Lakebase does not answer. The app and the notebook read Gold.
 
 **RAG.** Before round 1, each agent except the Event Calendar searches the AI Search index `gold.rag_chunks_index` (`voting_desk/library.py`):
@@ -92,7 +96,7 @@ Every vote, reason and line of evidence is kept in `votes` and `decisions`.
 
 ## The Strategy desk
 
-4 strategies in `strategy_desk/` read GBP/USD bars and write proposals with an entry, stop, target and reason. They are
+4 strategies in `strategy_desk/` read GBP/USD bars from Gold and write proposals with an entry, stop, target and reason. They are
 plain rules with no AI model, so the same code can be back-tested. The AI part is the vote that follows.
 
 | Strategy | Rules | Closes after |

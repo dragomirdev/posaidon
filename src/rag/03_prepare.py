@@ -15,13 +15,7 @@ Rules that protect the time filter
     - A document without a time-zone-aware timestamp is dropped.
     - A revised document is never dated earlier than the moment Posaidon first
       saw the revision.
-
-Requires
-    %pip install databricks-ai-search
 """
-
-# COMMAND ----------
-# MAGIC %pip install -q databricks-ai-search
 
 # COMMAND ----------
 import re
@@ -199,9 +193,6 @@ spark.sql(f"""
 """)
 
 # ---- 3. Ask the index to pick up the new passages --------------------------
-from databricks.ai_search.client import AISearchClient
+from databricks.sdk import WorkspaceClient
 
-AISearchClient().get_index(
-    endpoint_name="posaidon-search",
-    index_name=f"{CATALOG}.gold.rag_chunks_index",
-).sync()
+WorkspaceClient().vector_search_indexes.sync_index(f"{CATALOG}.gold.rag_chunks_index")

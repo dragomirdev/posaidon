@@ -195,3 +195,17 @@ def test_news_window_fails_closed():
     assert clear_of_news(S(now + timedelta(minutes=31), fresh), now, 30) is None
     assert "not usable" in clear_of_news(S(now + timedelta(days=9), now - timedelta(days=9)), now, 30)
     assert "not usable" in clear_of_news(S(now, None), now, 30)
+
+
+def test_bars_come_from_gold():
+    from strategy_desk.bars import from_gold
+
+    class S:
+        gold, rows = "posaidon.gold", [["1798560000", "1.27", "1.28", "1.26", "1.275"], ["1798563600", "1.27", "1.28", "1.26", "1.275"]]
+
+        def sql(self, statement):
+            assert "posaidon.gold.strategy_bars_1h" in statement
+            return self.rows
+    now = datetime.fromtimestamp(1798563600 + 1800, timezone.utc)
+    b = from_gold(S(), now)
+    assert len(b) == 1 and b["close"].iloc[0] == 1.275          # the bar still forming is left out

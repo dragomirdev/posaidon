@@ -22,6 +22,7 @@ Where the results go
 Parameters (job widgets)
     desk  : schema of the voting desk's tables
     since : UTC time; earlier decisions and trades are ignored, e.g. your own tests
+    gold  : schema of strategy_bars_1h, the prices the strategies use
 """
 # COMMAND ----------
 import sys
@@ -29,6 +30,7 @@ import sys
 sys.path.append("../../voting-desk")
 dbutils.widgets.text("desk", "posaidon.voting_desk")
 dbutils.widgets.text("since", "2026-01-01 00:00:00")
+dbutils.widgets.text("gold", "posaidon.gold")
 DESK, SINCE = dbutils.widgets.get("desk").strip(), dbutils.widgets.get("since").strip()
 spark.conf.set("spark.sql.session.timeZone", "UTC")
 if not spark.catalog.tableExists(f"{DESK}.decisions"):
@@ -38,18 +40,18 @@ if not spark.catalog.tableExists(f"{DESK}.decisions"):
 from databricks.sdk import WorkspaceClient
 
 from learning_lab.night import night
-from strategy_desk.bars import fetch_hourly
+from strategy_desk.bars import from_gold
 from voting_desk.llm import DatabricksModel
 
 
 class SparkStore:
     """The same `sql` as voting_desk.store.SqlStore, in this session, so no SQL warehouse has to stay awake."""
-    desk = DESK
+    desk, gold = DESK, dbutils.widgets.get("gold").strip()
 
     def sql(self, statement, **params):
         return [list(r) for r in spark.sql(statement, args=params).collect()]
 
 
-report = night(SparkStore(), DatabricksModel(WorkspaceClient()), fetch_hourly(), SINCE)
+report = night(SparkStore(), DatabricksModel(WorkspaceClient()), from_gold(SparkStore()), SINCE)
 print("\n" + report)
 dbutils.notebook.exit(report)

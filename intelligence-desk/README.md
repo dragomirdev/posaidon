@@ -83,7 +83,9 @@ folder does not include it, so schedule the notebook as shown in the [guide](../
    knew it. A row without a date or value, dated in the future, or outside a plausible range goes to `silver.intelligence_rejected` with the reason.
 2. **Gold** `gold.agent_facts`: the lines each voting agent reads. The newest version of each figure with its change over a day, week,
    month, 3 months and year; news about sterling, the dollar or the economy; high-impact events; the market regime. Rebuilt each time.
-3. **Lakebase** `trading_live.agent_facts`: the live copy of Gold, if you fill in the notebook's 2 Lakebase boxes.
+3. **Prices**: the collector's GBP/USD hours, checked into `silver.fx_bars_1h` and `gold.strategy_bars_1h` for the 4 strategies. The first run
+   also fetches 2 years of history.
+4. **Lakebase** `trading_live.agent_facts`: the live copy of Gold, if you fill in the notebook's 2 Lakebase boxes.
 
 ## The tables
 
