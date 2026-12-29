@@ -262,7 +262,7 @@ posaidon/
   agents/
     vote_writer.py               # votes that cite their evidence (Part 7)
   intelligence-desk/             # Part 2: 9 data agents that fill bronze.intelligence_raw
-  voting-desk/                   # Part 2: 9 AI agents that vote on a trade, 3 strategies that propose one (advice only)
+  voting-desk/                   # Part 2: 9 AI agents that vote on a trade, 4 strategies that propose one (advice only)
   docs/
     agents_guide.md              # where to go and what to do for those two
     posaidon_architecture.png    # the architecture diagram used in this README (and .svg)

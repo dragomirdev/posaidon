@@ -5,7 +5,7 @@ This is the code for the Intelligence Desk in Part 2 of the series, [When the AI
 | Folder | What it is | Uses AI? | Where you see it in Databricks |
 |---|---|---|---|
 | [`intelligence-desk/`](../intelligence-desk) | 9 agents that collect public data into one Bronze table | No, plain code | **Jobs & Pipelines**, and the tables in **Catalog** |
-| [`voting-desk/`](../voting-desk) | 9 AI agents that read that table and vote on a GBP/USD trade, and 3 strategies that propose trades | The votes do, with open models hosted by Databricks. The strategies are plain rules | A notebook, or an app on the **Agents** page |
+| [`voting-desk/`](../voting-desk) | 9 AI agents that read that table and vote on a GBP/USD trade, and 4 strategies that propose trades | The votes do, with open models hosted by Databricks. The strategies are plain rules | A notebook, or an app on the **Agents** page |
 
 They can be used on their own, and they do not feed the Posaidon decision cycle. Neither half can place a real order. The steps below end with a vote. Taking approved trades on to the paper broker is an extra setup, described under [Paper trades](../voting-desk/README.md#paper-trades).
 
@@ -83,7 +83,7 @@ WHERE decision_id = '<decision_id from the decisions table>' ORDER BY round, age
 
 ## Step 6. Let the strategies propose trades
 
-In step 5 you choose the direction. Here 3 rule-based strategies look for a trade themselves, and the agents vote on it.
+In step 5 you choose the direction. Here 4 rule-based strategies look for a trade themselves, and the agents vote on it.
 
 1. In `voting-desk` open the notebook `propose_and_vote`.
 2. Press **Run all**, a few minutes after an hour closes on a weekday and after the Bronze load. The first run also back-tests the strategies and saves the result in `strategy_reviews`.
@@ -93,7 +93,7 @@ Most runs find no signal, which is normal. A signal older than 1 hour is dropped
 
 To run it every hour, click **Schedule** as in step 4 and enter the cron `0 20 * ? * MON-FRI`, time zone **Europe/London**. That is 10 minutes after the Bronze load. Leave `review` on `no`.
 
-**None of the 3 strategies passed its back-test.** Their proposals still go to the vote, labelled as not passed, so treat them as paper trades only. The rules and results are in [the voting desk README](../voting-desk/README.md#the-strategy-desk).
+**Three of the 4 strategies failed their back-test, and the result of the newest, `ema_5_8_13`, is not published yet.** Your own results are in `strategy_reviews`. Proposals from strategies that have not passed still go to the vote, labelled as not passed, so treat them as paper trades only. The rules and results are in [the voting desk README](../voting-desk/README.md#the-strategy-desk).
 
 ## Step 7. Optional: put the agents on the Agents page
 

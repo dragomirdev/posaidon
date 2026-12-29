@@ -228,8 +228,8 @@
 <text x="1300" y="1727" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="600" fill="#5B6475" text-anchor="end">reads bronze.intelligence_raw · paper trades only</text>
 <rect x="60" y="1743" width="232" height="96" rx="12" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
 <text x="74" y="1772" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="16" font-weight="700" fill="#14213D" text-anchor="start">Strategy desk</text>
-<text x="74" y="1798" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="400" fill="#5B6475" text-anchor="start">3 rule strategies: trend,</text>
-<text x="74" y="1818" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="400" fill="#5B6475" text-anchor="start">range, London breakout</text>
+<text x="74" y="1798" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="400" fill="#5B6475" text-anchor="start">4 rule strategies: trend, range,</text>
+<text x="74" y="1818" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="400" fill="#5B6475" text-anchor="start">London breakout, EMA 5/8/13</text>
 <path d="M292,1791 H308" fill="none" stroke="#1D4ED8" stroke-width="2.5" marker-end="url(#ah)"/>
 <rect x="312" y="1743" width="232" height="96" rx="12" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
 <text x="326" y="1772" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="16" font-weight="700" fill="#14213D" text-anchor="start">9 AI agents vote</text>
