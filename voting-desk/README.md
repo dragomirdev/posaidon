@@ -95,6 +95,21 @@ On the Free Edition an app stops after 24 hours. Press Start on its page to use 
 
 Every vote, reason and line of evidence is kept in `votes` and `decisions`.
 
+### Example: asking about a long trade
+
+This is the app's answer to **Ask about a long trade** (a BUY of GBP/USD) on 29 December 2026:
+
+![Voting desk app after Ask about a long trade: NO TRADE, score -0.48 where +0.35 is needed, agreement 20% where 60% is needed, then the Challenger and the first votes](../docs/voting_desk_long_trade.png)
+
+**The desk turned the trade down.** The long trade was asked about by hand; no strategy had given a BUY signal.
+
+- **Decision:** the score was -0.48 and a trade needs +0.35. Only 20% of the voting weight agreed, and a trade needs 60%.
+- **The Challenger** makes the case against the trade. Here it rated its own case as high.
+- **Each agent** shows its vote x its confidence, its reason, and the evidence it used. The picture shows the first 2 of the 9.
+- **The warning** says which event dates are missing from the calendar, so you know what the desk could not check.
+
+The answer changes with the data, and can differ a little between two runs on the same data. It is an example, not trading advice.
+
 ## The Strategy desk
 
 4 strategies in `strategy_desk/` read GBP/USD bars from Gold and write proposals with an entry, stop, target and reason. They are

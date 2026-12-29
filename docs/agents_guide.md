@@ -115,7 +115,11 @@ This installs the voting desk as an app with its own web page.
 1. If you use other schemas, put them in `voting-desk/app.yaml`.
 2. Open the notebook `install_app` in `voting-desk` and press **Run all**. It takes a few minutes and prints the app's address.
 3. Open the address. Databricks asks once for permission: read it, then press **Authorize**.
-4. Ask about a long or a short trade.
+4. Ask about a long or a short trade. This is an answer to a long trade, which the agents turned down:
+
+   ![Voting desk app after Ask about a long trade: NO TRADE, score -0.48 where +0.35 is needed, agreement 20% where 60% is needed, then the Challenger and the first votes](voting_desk_long_trade.png)
+
+   [How to read this answer](../voting-desk/README.md#example-asking-about-a-long-trade).
 
 It is listed as one app, `agent-bricks-voting-desk`, on the **Agents** page and under **Compute** > **Apps**. On the Free Edition it stops after 24 hours: open its page and press **Start**.
 
