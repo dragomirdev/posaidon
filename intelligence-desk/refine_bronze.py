@@ -9,7 +9,7 @@
 
 # COMMAND ----------
 
-# MAGIC %pip install -q -U -r requirements.txt databricks-sdk "psycopg[binary]"
+# MAGIC %pip install -q -U databricks-sdk "psycopg[binary]"
 
 # COMMAND ----------
 
