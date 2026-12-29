@@ -163,6 +163,16 @@ resources:
         quartz_cron_expression: "0 20 17 ? * MON-FRI"
         timezone_id: America/New_York          # 22:20 UK, after the last decision
       tasks:
+        # Fresh prices first, so decisions can be scored even while posaidon-desk-cycle is paused
+        - task_key: bars
+          notebook_task:
+            notebook_path: ./src/desk/10_bars_ingest.py
+            base_parameters: {timeframe: "${var.timeframe}", data_source: "${var.data_source}"}
+        - task_key: bars_5m
+          depends_on: [{task_key: bars}]
+          notebook_task:
+            notebook_path: ./src/desk/10_bars_ingest.py
+            base_parameters: {timeframe: 5m, data_source: "${var.data_source}"}
         - task_key: copy_register
           notebook_task:
             notebook_path: ./src/desk/40_copy_register.py
@@ -171,11 +181,15 @@ resources:
               lakebase_host: ${var.lakebase_host}
               lakebase_endpoint: ${var.lakebase_endpoint}
         - task_key: outcomes
-          depends_on: [{task_key: copy_register}]
+          depends_on: [{task_key: copy_register}, {task_key: bars}]
           sql_task:
             warehouse_id: ${var.warehouse_id}
             file: {path: ./src/desk/41_decision_outcome.sql}
             parameters: {timeframe: "${var.timeframe}"}
+        - task_key: voting_desk_outcomes       # after outcomes: it scores its own decisions on 5-minute bars
+          depends_on: [{task_key: outcomes}, {task_key: bars_5m}]
+          notebook_task:
+            notebook_path: ./src/desk/42_voting_desk_outcomes.py
 
     # ---- On demand: switch timeframe, check the network, register, ... -----
     model_endpoints:

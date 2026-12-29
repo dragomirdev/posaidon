@@ -54,7 +54,7 @@ The full architecture is in [the diagram at the top of this page](#posaidon--an-
 | **Risk layer** | The [independent risk service](#12-the-independent-risk-service), the app `posaidon-risk` |
 | **Execution desk** | The broker API, in paper mode, `src/desk/broker.py` |
 
-The [voting desk](voting-desk) from Part 2 is the separate band below the decision service. It has its own strategies and its own vote, and can take an approved trade through the same loss limits to the same paper broker and Lakebase register. Its risk check runs **inside its own hourly job, not in the `posaidon-risk` app**, so it is less independent than the one described in 1.2. See [Paper trades](voting-desk/README.md#paper-trades), and don't run it at the same time as `posaidon-desk-cycle`.
+The [voting desk](voting-desk) from Part 2 is the separate band below the decision service. It has its own strategies and its own vote, and can take an approved trade through the same loss limits to the same paper broker and Lakebase register. Its risk check runs **inside its own jobs, not in the `posaidon-risk` app**, so it is less independent than the one described in 1.2. See [Paper trades](voting-desk/README.md#paper-trades), and don't run it at the same time as `posaidon-desk-cycle`.
 
 - **Lakehouse (Delta Lake + Unity Catalog)**, catalog `posaidon`: market data, features, strategy versions, history and research.
 - **Lakebase (managed PostgreSQL)**, schema `trading_live`: the live session — decisions, votes, risk checks, orders and positions. The register is append-only, enforced by database triggers.
@@ -167,7 +167,7 @@ The agents can see the risk status read-only through the desk app's `get_risk_st
 
 > **One caveat.** The triggers check membership of `posaidon_risk`. A Postgres *superuser* counts as a member of every role, so run the desk jobs as an ordinary identity (yourself or a service principal), never as a superuser, and never grant `posaidon_risk` to the identity that runs the decision cycle.
 
-> **The voting desk is an exception.** Its hourly job writes its own rows to `risk_check` with the same limits. Once `02b_lakebase_roles.sql` has been run, the database refuses those rows and the voting desk opens no paper trades.
+> **The voting desk is an exception.** Its jobs write its own rows to `risk_check` with the same limits. Once `02b_lakebase_roles.sql` has been run, the database refuses those rows and the voting desk opens no paper trades.
 
 ### 1.3 After 22:00: the register is copied to Delta
 
@@ -197,7 +197,11 @@ The copy is nightly rather than continuous because the register is small, at mos
 
 The copy does not delete anything from Lakebase. The day's rows stay there as well, so it is a copy, not a move.
 
-**What the Learning lab does with it.** As soon as the copy is finished, the same nightly job (22:20 UK) runs `src/desk/41_decision_outcome.sql`. It compares each recent decision with what the price did 1 hour and 4 hours later, and saves the score in `research.decision_outcome`. Moves that are not known yet are filled in on a later night. The lab also runs the backtests in `src/desk/50_backtest.py`, which read the Gold features and not the register. You start those yourself, because they have no schedule.
+**What the Learning lab does with it.** As soon as the copy is finished, the same nightly job (22:20 UK) runs `src/desk/41_decision_outcome.sql`. It compares each recent decision with what the price did 1 hour and 4 hours later, and saves the score in `research.decision_outcome`. Moves that are not known yet are filled in on a later night. The job loads the latest prices first, so this works even while `posaidon-desk-cycle` is paused.
+
+**The voting desk is scored too.** Its register holds only approved trades, so the last step, `src/desk/42_voting_desk_outcomes.py`, copies every decision and the agents' final votes from the `voting_desk` tables, including trades the agents turned down. It measures from the last 5-minute close before the decision. These scores say whether the price went the agents' way, not what the trade earned: they ignore its stop, target and trailing stop. Without a voting desk the step does nothing.
+
+The lab also runs the backtests in `src/desk/50_backtest.py`, which read the Gold features and not the register. You start those yourself, because they have no schedule.
 
 **What happens next, overnight.** The RAG nightly job ([`src/rag/02b_decision_memory.sql`](src/rag/02b_decision_memory.sql)) takes yesterday's rows from `history.decision_cycle`, joins them with `research.decision_outcome`, and writes one short document per decision into `bronze.documents_raw`: what the decision was, how the price moved after 1 hour and 4 hours, and how many agents were right. These follow the normal path (silver → `gold.rag_chunks` → Delta Sync → AI Search index) and become the agents' memory. Two points:
 
@@ -234,6 +238,7 @@ posaidon/
     30_decision_cycle.py         # one decision per bar: rules, votes, risk, paper order
     40_copy_register.py          # Lakebase register -> Delta history, every evening
     41_decision_outcome.sql      # what the market did 1 and 4 hours after each decision
+    42_voting_desk_outcomes.py   # the same for the voting desk: copies its decisions and votes, then scores them
     50_backtest.py               # replays a strategy version over history (MLflow)
     60_replay_agents.py          # demo data: replays 30 days of bars through the voters
     broker.py, human_actions.py, indicators.py, lakebase.py,
@@ -583,7 +588,7 @@ Ways to save quota: stay on `1h` bars, pause `posaidon-rag-ingest`, keep one vot
 | 14:00 | `posaidon-desk-morning`: starts the three apps (risk, desk MCP, RAG MCP), syncs `strategy_live` |
 | 14:25 | `posaidon-rag-prefetch`: event context for the session (RAG) |
 | 14:30–22:00 | `posaidon-desk-cycle`: once per bar — bars, features, sync, decision |
-| after 22:00 | `posaidon-desk-nightly`: register copied to Delta, outcomes computed |
+| 22:20 | `posaidon-desk-nightly`: prices refreshed, register copied to Delta, outcomes computed, voting desk scored |
 | 23:30 | `posaidon-rag-nightly`: decision memory, re-index, evaluation |
 | next morning | Open the **Posaidon desk** dashboard |
 

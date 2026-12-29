@@ -95,6 +95,10 @@ Most runs find no signal, which is normal. A signal older than 1 hour is dropped
 
 To run it every hour, click **Schedule** as in step 4 and enter the cron `0 20 * ? * MON-FRI`, time zone **Europe/London**. That is 10 minutes after the Bronze load. Leave `review` on `no`.
 
+The EMA 5/8/13 strategy uses 5-minute candles and needs its own job. [The voting desk README](../voting-desk/README.md#schedule) has the settings.
+
+If you also run posaidon itself, its nightly job scores every decision and vote against the price 1 and 4 hours later, in `posaidon.research.decision_outcome`.
+
 **None of the 4 strategies passed its back-test.** Their proposals still go to the vote, labelled as not passed, so treat them as paper trades only. The rules and results are in [the voting desk README](../voting-desk/README.md#the-strategy-desk).
 
 ## Step 7. Optional: put the agents on the Agents page

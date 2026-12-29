@@ -224,7 +224,7 @@
 <path d="M1320,1559 H1415 V789 H1324" fill="none" stroke="#B42318" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#ahr)"/>
 <text x="1407" y="1244" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="600" fill="#B42318" text-anchor="middle" transform="rotate(-90 1407 1244)">risk_check</text>
 <rect x="40" y="1699" width="1280" height="190" rx="20" fill="#EAF1FB" stroke="#1D4ED8" stroke-width="2.5"/>
-<text x="60" y="1727" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="16" font-weight="800" fill="#1D4ED8" text-anchor="start">VOTING DESK · the Part 2 agents, every hour</text>
+<text x="60" y="1727" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="16" font-weight="800" fill="#1D4ED8" text-anchor="start">VOTING DESK · the Part 2 agents, every hour (EMA 5/8/13: every 5 minutes)</text>
 <text x="1300" y="1727" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="14" font-weight="600" fill="#5B6475" text-anchor="end">reads bronze.intelligence_raw · paper trades only</text>
 <rect x="60" y="1743" width="232" height="96" rx="12" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
 <text x="74" y="1772" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="16" font-weight="700" fill="#14213D" text-anchor="start">Strategy desk</text>
@@ -250,7 +250,7 @@
 <text x="1082" y="1772" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="16" font-weight="700" fill="#14213D" text-anchor="start">Execution desk</text>
 <text x="1082" y="1798" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="400" fill="#5B6475" text-anchor="start">paper broker: opens and</text>
 <text x="1082" y="1818" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="400" fill="#5B6475" text-anchor="start">closes trades</text>
-<text x="60" y="1869" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="500" fill="#5B6475" text-anchor="start">Open trades are checked first, for exits. Every opening, closing and refusal is also saved in Delta: voting_desk.paper_trades</text>
+<text x="60" y="1869" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="13.5" font-weight="500" fill="#5B6475" text-anchor="start">Open trades are checked first, for exits. Every opening, closing and refusal is also saved in Delta: voting_desk.paper_trades. At 22:20, every decision and its votes go to the Learning lab.</text>
 <path d="M1380,1553 V1565" stroke="#FFFFFF" stroke-width="9"/>
 <path d="M1300,1791 H1380 V1381" fill="none" stroke="#1D4ED8" stroke-width="2.5" stroke-dasharray="6 4"/>
 <text x="1372" y="1674" font-family="Inter, 'Open Sans', 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="600" fill="#1D4ED8" text-anchor="middle" transform="rotate(-90 1372 1674)">record</text>
