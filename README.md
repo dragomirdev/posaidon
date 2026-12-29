@@ -24,6 +24,10 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 
 **New: [the 9 data agents and the 9 voting agents, where to go and what to do](docs/agents_guide.md).** They run on their own schedule, separately from the decision cycle described below.
 
+![Data flow in 10 steps: 9 data agents collect facts into Bronze, code cleans them into Silver and Gold, Lakebase and RAG serve them, 4 strategies propose trades, 9 AI agents vote, the trade is made on paper, and the Learning lab learns from the result](docs/data_flow_diagram.png)
+
+*How information flows through these agents, from the first fact collected to the paper trade and back. An editable vector version is in [`docs/data_flow_diagram.svg`](docs/data_flow_diagram.svg).*
+
 1. [How it works](#1-how-it-works) — including [one decision, step by step](#11-one-decision-step-by-step), [the independent risk service](#12-the-independent-risk-service) and [the nightly copy to Delta](#13-after-2200-the-register-is-copied-to-delta)
 2. [Repository layout](#2-repository-layout)
 3. [What you need](#3-what-you-need)
@@ -276,6 +280,7 @@ posaidon/
   docs/
     agents_guide.md              # where to go and what to do for those two
     posaidon_architecture.png    # the architecture diagram used in this README (and .svg)
+    data_flow_diagram.png        # how information flows through the two sets of agents (and .svg)
 ```
 
 ---
