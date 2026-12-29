@@ -4,7 +4,8 @@ The AI half of the Intelligence Desk from Part 2, "When the AI Agents Agree, I R
 The 9 data collectors fill the Bronze table. These 9 AI agents read it, vote on a proposed GBP/USD trade, hear
 the case against it, and may change their vote once. Fixed rules then decide.
 
-**It cannot place orders.** A decision of `TRADE` means the vote passed. The risk layer from Part 2 is not built yet.
+**It cannot place real orders.** A decision of `TRADE` means the vote passed. The hourly Strategy desk job can then open a
+paper trade, after the daily loss limits. Nothing reaches a real broker.
 
 ## One decision, step by step
 
@@ -84,7 +85,7 @@ a month. A signal older than 1 hour is dropped, and running twice in the same ho
 ### Schedule
 
 Signals expire after 1 hour, so run it every hour. In Databricks, create a job with one Python script task: source Workspace,
-path `run_strategies.py` in this folder, the 3 parameters above, and a serverless environment with `databricks-sdk`,
+path `run_strategies.py` in this folder, the 3 parameters above, and a serverless environment with `databricks-sdk>=0.180`,
 `pandas>=2.2` and `requests`. Cron `0 20 * ? * MON-FRI`, time zone Europe/London, at most 1 run at a time. That is 10 minutes
 after the hourly Bronze load. A run with no signal calls no model and takes under a minute.
 
@@ -92,7 +93,8 @@ after the hourly Bronze load. A run with no signal calls no model and takes unde
 
 With 2 more parameters, `--lakebase-host` and `--lakebase-endpoint` (from your Lakebase project's Connect dialog), an approved
 trade goes on to posaidon's own risk limits, paper broker and register. This needs the tables from
-`src/desk/02_lakebase_tables.sql`, and `psycopg[binary]` in the job's environment. Without them, nothing is traded on paper.
+`src/desk/02_lakebase_tables.sql`, and `psycopg[binary]` and `databricks-sdk>=0.180` in the job's environment.
+Without them, nothing is traded on paper.
 
 1. **Exits first.** The run updates the day's result, then closes the open trade at its stop, its target, its time limit, before
    a high-impact event, or when the 3% limit is reached.
@@ -129,7 +131,7 @@ be luck (t of at least 2). The London breakout reached 0.87. Its proposals and t
 - The rule numbers were fixed before the first test and not tuned. Trying many settings on the same data would find a
   winner by chance, so test any new version on later data too.
 - The back-test skips the news filter, the votes and overnight financing. Overlapping trades are counted separately.
-- TR-007, the trailing stop, is still pending in Part 1 and is not used. The 2% daily loss limit belongs to the risk layer.
+- TR-007, the trailing stop, is still pending in Part 1 and is not used. The 2% daily loss limit (TR-008) is applied to paper trades.
 - Carry, momentum after data surprises, and correlation from Part 2 are not built.
 
 ## Known limits
