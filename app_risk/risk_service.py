@@ -15,7 +15,8 @@ The three limits (loss in percent of account equity, for the day)
     Levels never go down during a day, even if the result recovers.
 
 Used by
-    app_risk/app.py, the posaidon-risk app. Nothing else writes risk checks.
+    app_risk/app.py, the posaidon-risk app, and voting-desk/paper_trading.py,
+    which runs these same rules inside its job. Nothing else writes risk checks.
 """
 from dataclasses import dataclass
 from decimal import Decimal
@@ -56,8 +57,9 @@ def latest_close(conn) -> Decimal:
 
 # -----------------------------------------------------------------------------
 # day_result_pct
-# Calculates the day's result: closed trades plus open trades marked at the
-# latest close, as a percentage of account equity.
+# Calculates the day's result: trades closed today plus open trades marked at
+# the latest close, as a percentage of account equity. A trade held overnight
+# counts in full until it closes, so its loss cannot escape the limits.
 #
 # Parameters
 #   conn        : an open psycopg connection to Lakebase
@@ -76,7 +78,7 @@ def day_result_pct(conn, session_day, equity: Decimal, last_close: Decimal) -> D
                                ELSE (entry_price - %(px)s) * units END)
                       FILTER (WHERE status = 'open'), 0)
            FROM position
-           WHERE (opened_at AT TIME ZONE 'America/New_York')::date = %(day)s""",
+           WHERE status = 'open' OR (closed_at AT TIME ZONE 'America/New_York')::date = %(day)s""",
         {"px": last_close, "day": session_day}).fetchone()
     return ((Decimal(row[0]) + Decimal(row[1])) / equity * 100).quantize(Decimal("0.001"))
 
@@ -108,14 +110,16 @@ def limit_level_for(pnl_pct: Decimal) -> int:
 #   conn        : an open psycopg connection to Lakebase, inside a transaction
 #   session_day : the trading day
 #   equity      : account equity for the limits
+#   last_close  : a fresh price, for a run that does not keep features_live up
+#                 to date (voting-desk/paper_trading.py); normally left out
 #
 # Returns
 #   (result in percent, limit level now in force).
 # -----------------------------------------------------------------------------
-def refresh_day(conn, session_day, equity: Decimal) -> tuple[Decimal, int]:
+def refresh_day(conn, session_day, equity: Decimal, last_close: Decimal | None = None) -> tuple[Decimal, int]:
     conn.execute("INSERT INTO session_day (session_date) VALUES (%s) "
                  "ON CONFLICT (session_date) DO NOTHING", (session_day,))
-    pnl = day_result_pct(conn, session_day, equity, latest_close(conn))
+    pnl = day_result_pct(conn, session_day, equity, latest_close(conn) if last_close is None else last_close)
     stored = conn.execute("SELECT halt_level FROM session_day WHERE session_date = %s",
                           (session_day,)).fetchone()[0]
     level = max(limit_level_for(pnl), int(stored))
@@ -140,12 +144,14 @@ def refresh_day(conn, session_day, equity: Decimal) -> tuple[Decimal, int]:
 #   session_day : the trading day
 #   equity      : account equity for the limits
 #   units       : the size the desk wants to trade
+#   last_close  : see refresh_day
 #
 # Returns
 #   A RiskVerdict with the result, the level, the decision and the size.
 # -----------------------------------------------------------------------------
-def check_trade(conn, cycle_id: str, session_day, equity: Decimal, units: int) -> RiskVerdict:
-    pnl, level = refresh_day(conn, session_day, equity)
+def check_trade(conn, cycle_id: str, session_day, equity: Decimal, units: int,
+                last_close: Decimal | None = None) -> RiskVerdict:
+    pnl, level = refresh_day(conn, session_day, equity, last_close)
     if level >= 2:
         verdict = RiskVerdict(pnl, level, False, 0, f"daily loss limit {level}% reached")
     elif level == 1:

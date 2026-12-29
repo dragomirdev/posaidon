@@ -22,6 +22,14 @@ def fetch_hourly(days: int = 729, now: datetime | None = None) -> pd.DataFrame:
     return clean(b, now or datetime.now(timezone.utc))
 
 
+def last_price() -> tuple[float, datetime]:
+    """The latest GBP/USD quote and its time."""
+    r = requests.get(URL, params={"interval": "1m", "range": "1d"}, timeout=60, headers={"User-Agent": "Mozilla/5.0"})
+    r.raise_for_status()
+    meta = r.json()["chart"]["result"][0]["meta"]
+    return meta["regularMarketPrice"], datetime.fromtimestamp(meta["regularMarketTime"], timezone.utc)
+
+
 def clean(b: pd.DataFrame, now: datetime) -> pd.DataFrame:
     b = b.dropna()
     b = b[(b.index.minute == 0) & (b.index.second == 0)]          # an odd time is a last quote, not a bar
