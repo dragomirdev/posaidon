@@ -130,11 +130,11 @@ Hourly Yahoo bars, 2 pips of cost per trade (1.5 spread, 0.5 slippage). R is the
 | `trend_ema_adx` | 173 | 36% | -0.129 R | -1,056 | 30.7 R | not passed |
 | `range_mean_reversion` | 53 | 43% | +0.003 R | +108 | 7.7 R | not passed |
 | `london_breakout` | 548 | 47% | +0.042 R | +333 | 20.0 R | not passed |
-| `ema_5_8_13` | 726 | 60% | -0.025 R | -776 | 36.7 R | not passed |
+| `ema_5_8_13` | 734 | 60% | -0.019 R | -560 | 32.3 R | not passed |
 
 **No strategy has a proven edge.** The gate needs 100 trades, a profit in both halves of the period, and a result unlikely to
-be luck (t of at least 2). The London breakout reached 0.87. EMA 5/8/13 was -0.77:
-it gains less than 1 pip per trade before costs. All proposals still go to the vote, labelled
+be luck (t of at least 2). The London breakout reached 0.87. EMA 5/8/13 was -0.59.
+Its net pips move by a few hundred when only a few candles change, because each trade can block later ones. All proposals still go to the vote, labelled
 "back-test not passed", and every such decision carries a paper-only warning.
 
 - The rule numbers were fixed before the first test and not tuned. Trying many settings on the same data would find a
