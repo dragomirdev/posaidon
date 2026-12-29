@@ -1,6 +1,7 @@
-# Intelligence Desk: 9 agents, one Bronze table
+# Intelligence Desk: 9 agents, from Bronze to Gold
 
 Each agent collects one topic from public sources and adds it to `posaidon.bronze.intelligence_raw`.
+A cleaning step, `refine_bronze`, then takes it to Silver, Gold and Lakebase. The voting desk reads only the cleaned facts.
 
 | Agent | Sources |
 |---|---|
@@ -15,7 +16,7 @@ Each agent collects one topic from public sources and adds it to `posaidon.bronz
 | market_regime | GBP/USD hourly bars from Yahoo, turned into a 4-hour label: trending, ranging, volatile or quiet |
 
 These agents are collectors: plain code, no AI model and no model cost. The voting and reasoning
-described in Part 2 would read this table and come on top.
+described in Part 2 is in [`voting-desk`](../voting-desk).
 
 ## Try it without Databricks
 
@@ -24,7 +25,7 @@ described in Part 2 would read this table and come on top.
 
 ## Run it from a notebook
 
-Open `load_bronze` in a Databricks Git folder and press **Run all**. The [guide](../docs/agents_guide.md) shows every screen.
+Open `load_bronze` in a Databricks Git folder and press **Run all**, then do the same with `refine_bronze`. The [guide](../docs/agents_guide.md) shows every screen.
 
 ## Deploy to Databricks with the CLI
 
@@ -73,6 +74,17 @@ For several, join the names with `+`, as in `enable=gdelt_news+gdelt_tone`. The 
     databricks secrets put-secret intelligence-desk BLS_CONTACT_EMAIL   # sent to bls.gov with each calendar request
     databricks secrets put-secret intelligence-desk BLS_API_KEY         # free: higher BLS daily limit
 
+## The cleaning step
+
+`refine_bronze` (code in `intelligence_desk/refine.py`) runs after every load and handles only the new Bronze rows. The bundle in this
+folder does not include it, so schedule the notebook as shown in the [guide](../docs/agents_guide.md#step-4-refresh-it-on-a-schedule).
+
+1. **Silver** `silver.intelligence_facts`: clean text, one name and unit per series, every version kept with `known_at`, the time the desk first
+   knew it. A row without a date or value, dated in the future, or outside a plausible range goes to `silver.intelligence_rejected` with the reason.
+2. **Gold** `gold.agent_facts`: the lines each voting agent reads. The newest version of each figure with its change over a day, week,
+   month, 3 months and year; news about sterling, the dollar or the economy; high-impact events; the market regime. Rebuilt each time.
+3. **Lakebase** `trading_live.agent_facts`: the live copy of Gold, if you fill in the notebook's 2 Lakebase boxes.
+
 ## The tables
 
 `intelligence_raw` holds one row per fact: `agent, source, series_id, record_key, region, observed_at,
@@ -81,7 +93,7 @@ value, unit, title, url, payload` (the source's data as JSON), `run_id, ingested
 - Running an agent twice adds nothing. A revised figure is added as a new row and the old one stays.
 - For back-tests filter on `ingested_at`, which is when the desk first knew the figure. `observed_at` is
   the period it describes, and using it would leak the future into the past.
-- A cancelled or moved event keeps its old row, so take event dates from the latest run that saw them.
+- A moved event keeps its old row in Bronze. Gold takes only the newest version of each record, but a cancelled event stays until its date.
 - News text comes from strangers. Treat it as data, never as instructions to an AI.
 
 `intelligence_runs` holds one row per agent run: `ok`, `partial` or `failed`, with the error of each
@@ -89,9 +101,8 @@ source and the list of paused ones. Use it for the Part 2 rule that a stale feed
 
 ## Lakebase
 
-Bronze lives in Delta. If an app or agent needs fast row lookups, publish a cleaned Silver or Gold table
-to Lakebase Postgres as a synced table:
-https://docs.databricks.com/aws/en/oltp/projects/sync-tables
+The voting agents' facts are the only rows here that need fast lookups. `refine_bronze` copies them itself, because a synced table
+would start a pipeline every hour for about 120 rows.
 
 ## Before real money depends on it
 

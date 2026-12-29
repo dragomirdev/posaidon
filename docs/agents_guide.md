@@ -4,8 +4,8 @@ This is the code for the Intelligence Desk in Part 2 of the series, [When the AI
 
 | Folder | What it is | Uses AI? | Where you see it in Databricks |
 |---|---|---|---|
-| [`intelligence-desk/`](../intelligence-desk) | 9 agents that collect public data into one Bronze table | No, plain code | **Jobs & Pipelines**, and the tables in **Catalog** |
-| [`voting-desk/`](../voting-desk) | 9 AI agents that read that table and vote on a GBP/USD trade, and 4 strategies that propose trades | The votes do, with open models hosted by Databricks. The strategies are plain rules | A notebook, or an app on the **Agents** page |
+| [`intelligence-desk/`](../intelligence-desk) | 9 agents that collect public data into one Bronze table, and a step that cleans it into Silver and Gold | No, plain code | **Jobs & Pipelines**, and the tables in **Catalog** |
+| [`voting-desk/`](../voting-desk) | 9 AI agents that read the cleaned facts, search a library of documents and vote on a GBP/USD trade, and 4 strategies that propose trades | The votes do, with open models hosted by Databricks. The strategies are plain rules | A notebook, or an app on the **Agents** page |
 
 They can be used on their own, and they do not feed the Posaidon decision cycle. Neither half can place a real order. The steps below end with a vote. Taking approved trades on to the paper broker is an extra setup, described under [Paper trades](../voting-desk/README.md#paper-trades).
 
@@ -33,9 +33,13 @@ Running a notebook makes Databricks mark it as changed, and the pull can then fa
 
 Each agent prints one line: its status, the rows it fetched and the new rows. Running it again adds only new or revised figures.
 
+**Then clean it.** Open the notebook `refine_bronze` in the same folder and press **Run all**. It checks and cleans the new rows into Silver, builds the facts the voting agents read in Gold, and prints how many rows it refused and why. If you have set up Lakebase, fill in `lakebase_host` and `lakebase_endpoint` to keep a live copy there. The voting agents never read Bronze.
+
 ## Step 3. Check the data
 
-- **Catalog** > `posaidon` > `bronze` > `intelligence_raw` holds the data, one row per fact.
+- **Catalog** > `posaidon` > `bronze` > `intelligence_raw` holds the raw data, one row per fact.
+- `silver` > `intelligence_facts` holds the cleaned facts, and `intelligence_rejected` the refused ones with the reason.
+- `gold` > `agent_facts` holds the lines each voting agent reads.
 - `intelligence_runs`, in the same place, is the log: one row per agent run, with the error of each source that failed.
 
 In the **SQL Editor**:
@@ -55,6 +59,7 @@ QUALIFY row_number() OVER (PARTITION BY agent ORDER BY finished_at DESC) = 1;
 2. Choose **Advanced**, tick the cron option and enter `0 10 * ? * MON-FRI`. Set the time zone to **Europe/London**. This runs at 10 minutes past every hour on weekdays.
 3. Under **More options** > **Parameters** add `agents` with the value `auto`.
 4. Add your email for failures, then click **Create**.
+5. Open the new job under **Jobs & Pipelines**, click **Tasks** > **Add task** > **Notebook**, choose `refine_bronze`, and let it depend on the first task. It takes about a minute.
 
 `auto` runs the 4 market agents every hour, and the 5 macro agents only at 07:10, 14:10 and 19:10. The US statistics office allows 25 free requests a day, and running all 9 every hour would exceed that.
 
@@ -66,7 +71,7 @@ If you prefer the command line, `intelligence-desk/` is also a Databricks bundle
 
 1. In the Git folder open `voting-desk`, then the notebook `ask_the_desk`.
 2. Press **Run all**. The first run asks about a **long** trade, and a vote usually takes under a minute.
-3. To ask about a **short** trade, change the `direction` box at the top and press **Run all** again. If you changed the schema in step 2, change `bronze` to match.
+3. To ask about a **short** trade, change the `direction` box at the top and press **Run all** again. If you changed the schema in step 2, change `gold` to match.
 
 Databricks may warn that a core Python package changed. That is the update of `databricks-sdk`, which the desk needs.
 
@@ -88,7 +93,7 @@ WHERE decision_id = '<decision_id from the decisions table>' ORDER BY round, age
 In step 5 you choose the direction. Here 4 rule-based strategies look for a trade themselves, and the agents vote on it.
 
 1. In `voting-desk` open the notebook `propose_and_vote`.
-2. Press **Run all**, a few minutes after an hour closes on a weekday and after the Bronze load. The first run also back-tests the strategies and saves the result in `strategy_reviews`.
+2. Press **Run all**, a few minutes after an hour closes on a weekday and after `refine_bronze`. The first run also back-tests the strategies and saves the result in `strategy_reviews`.
 3. About once a month, set the `review` box to `yes` for one run to repeat the back-test.
 
 Most runs find no signal, which is normal. A signal older than 1 hour is dropped.
@@ -134,8 +139,10 @@ For the GDELT sources, put `gdelt_news+gdelt_tone` in the notebook's `enable` bo
 |---|---|
 | Status `partial` | One source did not answer. Read `errors` in `intelligence_runs`. The other sources were saved |
 | Connection errors for one site | Your workspace may block it. The Free Edition allows only trusted sites |
-| "no GBP/USD price or regime in Bronze" | Run `load_bronze` first, and check that `bronze` points at the same schema |
-| Many agents abstain | Their data is out of date. Run `load_bronze` with `agents` set to `all` |
+| "no GBP/USD price or regime in Gold" | Run `load_bronze` and then `refine_bronze`, and check that `gold` points at the same schema |
+| "RAG did not answer" in the warnings | The AI Search index is missing or still starting. The agents voted on their facts alone. See the next row to set it up |
+| You have no RAG index yet | Follow [section 10 of the README](../README.md#10-the-rag-layer-part-7). The votes work without it |
+| Many agents abstain | Their data is out of date. Run `load_bronze` with `agents` set to `all`, then `refine_bronze` |
 | The vote is refused at a weekend | The FX market is closed. This is intended |
 | The app does not open | It has probably stopped after 24 hours. Press **Start** on its page |
 | Creating the app fails | Check for a free app slot under **Compute** > **Apps** |

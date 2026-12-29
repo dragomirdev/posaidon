@@ -48,13 +48,13 @@ The full architecture is in [the diagram at the top of this page](#posaidon--an-
 
 | Desk in the diagram | What it is in this repository |
 |---|---|
-| **Intelligence desk** | The 9 data agents in [`intelligence-desk/`](intelligence-desk). The desk below also has its own collectors: `10_bars_ingest.py` for prices and `src/rag/02_collect.py` for documents |
+| **Intelligence desk** | The 9 data agents in [`intelligence-desk/`](intelligence-desk), whose facts are cleaned into Silver and Gold before anyone votes on them. The desk below also has its own collectors: `10_bars_ingest.py` for prices and `src/rag/02_collect.py` for documents |
 | **Strategy desk** | The rule engine, `src/desk/rules.py` |
 | **Decision desk** | Combines the AI votes in `src/desk/30_decision_cycle.py` |
 | **Risk layer** | The [independent risk service](#12-the-independent-risk-service), the app `posaidon-risk` |
 | **Execution desk** | The broker API, in paper mode, `src/desk/broker.py` |
 
-The [voting desk](voting-desk) from Part 2 is the separate band below the decision service. It has its own strategies and its own vote, and can take an approved trade through the same loss limits to the same paper broker and Lakebase register. Its risk check runs **inside its own jobs, not in the `posaidon-risk` app**, so it is less independent than the one described in 1.2. See [Paper trades](voting-desk/README.md#paper-trades), and don't run it at the same time as `posaidon-desk-cycle`.
+The [voting desk](voting-desk) from Part 2 is the separate band below the decision service. It has its own strategies and its own vote. Its agents read cleaned Gold facts and search the RAG index, never Bronze. It can take an approved trade through the same loss limits to the same paper broker and Lakebase register. Its risk check runs **inside its own jobs, not in the `posaidon-risk` app**, so it is less independent than the one described in 1.2. See [Paper trades](voting-desk/README.md#paper-trades), and don't run it at the same time as `posaidon-desk-cycle`.
 
 - **Lakehouse (Delta Lake + Unity Catalog)**, catalog `posaidon`: market data, features, strategy versions, history and research.
 - **Lakebase (managed PostgreSQL)**, schema `trading_live`: the live session — decisions, votes, risk checks, orders and positions. The register is append-only, enforced by database triggers.
@@ -260,6 +260,7 @@ posaidon/
     01b_lakebase_rag.sql         # Lakebase changes (event cache, evidence_ids)
     02_collect.py                # BoE / Fed / FRED -> bronze.documents_raw
     02b_decision_memory.sql      # yesterday's decisions -> searchable memory
+    02c_agent_memory.py          # the voting desk agents' scored votes -> their own past cases
     03_prepare.py                # clean, chunk, sync the index
     04_create_index.py           # AI Search endpoint and index (run once)
     05_prefetch_events.py        # event context cache before the session
@@ -270,7 +271,7 @@ posaidon/
     app.py, retrieval.py, app.yaml, requirements.txt
   agents/
     vote_writer.py               # votes that cite their evidence (Part 7)
-  intelligence-desk/             # Part 2: 9 data agents that fill bronze.intelligence_raw
+  intelligence-desk/             # Part 2: 9 data agents that fill Bronze, and the cleaning step to Silver, Gold and Lakebase
   voting-desk/                   # Part 2: 9 AI agents that vote on a trade, 4 strategies that propose one (advice only)
   docs/
     agents_guide.md              # where to go and what to do for those two
@@ -535,7 +536,7 @@ Each timeframe has its own Silver and Gold tables (`silver.fx_bars_1h`, `gold.fe
 Optional, but it gives the voters something to disagree about: what central banks and economic data said **before** the decision.
 
 1. Run `src/rag/01_tables.sql` (SQL editor) and `src/rag/01b_lakebase_rag.sql` (Lakebase).
-2. Add the secrets `fred_api_key` and `lakebase_dsn` (section 5). Check the feed URLs in `02_collect.py` for your region.
+2. Add the secrets `fred_api_key` and `lakebase_dsn` (section 5). Without the first, the FRED series are skipped. Check the feed URLs in `02_collect.py` for your region.
 3. Run `src/rag/02_collect.py` and `src/rag/03_prepare.py` once by hand, then `src/rag/04_create_index.py` once (one AI Search endpoint with one unit — the free-account limit).
 4. Grant the RAG app's service principal read access with `src/rag/07_grants_rag_app.sql` (replace the principal name with the one shown on the app's page).
 5. The jobs `posaidon-rag-ingest` (every 15 minutes on weekdays), `posaidon-rag-prefetch` (14:25 UK) and `posaidon-rag-nightly` (decision memory, re-index, evaluation) then run on their own.
@@ -543,6 +544,8 @@ Optional, but it gives the voters something to disagree about: what central bank
 The rule that matters: every search passes the decision's `as_of` time, and only passages published at or before it are returned. `06_evaluate.py` runs a leak test every night; a single leak fails the job.
 
 On the free account, `posaidon-rag-ingest` every 15 minutes uses quota; pause it in **Jobs** if you only need the desk, or change its schedule to hourly.
+
+**The voting desk uses the same index.** For it, a light schedule is enough: one job that runs `02c_agent_memory.py`, `02_collect.py` and `03_prepare.py` in that order, 3 times a day on weekdays (for example 06:40, 12:40 and 19:40 UK, after the Bank of England and the Fed publish). Use it instead of `posaidon-rag-ingest`, not as well as it.
 
 ---
 

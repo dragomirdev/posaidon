@@ -1,7 +1,8 @@
 # Voting Desk: 9 AI agents that vote on a trade
 
 The AI half of the Intelligence Desk from Part 2, "When the AI Agents Agree, I Review at the End of the Day".
-The 9 data collectors fill the Bronze table. These 9 AI agents read it, vote on a proposed GBP/USD trade, hear
+The 9 data collectors fill the Bronze table, and `refine_bronze` cleans it into Silver and Gold. These 9 AI agents read the
+cleaned facts, search a library of central bank documents and their own past cases, vote on a proposed GBP/USD trade, hear
 the case against it, and may change their vote once. Fixed rules then decide.
 
 **It cannot place real orders.** A decision of `TRADE` means the vote passed. The hourly Strategy desk job can then open a
@@ -10,11 +11,12 @@ paper trade, after the daily loss limits. Nothing reaches a real broker.
 ## One decision, step by step
 
 1. **Propose.** A strategy adds a row to `proposals`, or you ask for a trial trade on the app's page.
-2. **Vote.** Each agent sees only its own topic, as numbered lines of evidence. It answers with a score from -1 to +1,
+2. **Look up.** Each agent searches the library for its own topic, see [RAG](#where-the-evidence-comes-from).
+3. **Vote.** Each agent sees only its own topic, as numbered lines of evidence. It answers with a score from -1 to +1,
    a confidence from 0 to 1, and the lines it used.
-3. **Challenge.** The Challenger, on a different model family, makes the strongest case against the trade.
-4. **Revise.** Each agent may change its vote once. A case against a trade can only cost it votes, never win them.
-5. **Decide.** Code works out the score: `sum(weight x confidence x vote) / sum(weight x confidence)`.
+4. **Challenge.** The Challenger, on a different model family, makes the strongest case against the trade.
+5. **Revise.** Each agent may change its vote once. A case against a trade can only cost it votes, never win them.
+6. **Decide.** Code works out the score: `sum(weight x confidence x vote) / sum(weight x confidence)`.
 
 | Rule from Part 2 | Setting |
 |---|---|
@@ -25,6 +27,29 @@ paper trade, after the daily loss limits. Nothing reaches a real broker.
 | Stale data | the agent abstains, and no model is called |
 
 A trade is also refused when the FX market is closed, the calendar is stale, or the Challenger did not answer.
+
+## Where the evidence comes from
+
+**The agents never read Bronze.** Every hour the raw facts take this path (`intelligence-desk/refine_bronze`, plain code):
+
+| Layer | Table | What happens |
+|---|---|---|
+| Bronze | `bronze.intelligence_raw` | The 9 collectors add what the sources sent, unchanged |
+| Silver | `silver.intelligence_facts` | HTML and stray characters removed, one name and unit per series, bad rows refused: no date, no value, dated in the future, or outside a plausible range. Those go to `silver.intelligence_rejected` with the reason |
+| Gold | `gold.agent_facts` | What the GBP/USD strategies' voters need: the newest version of each figure with its changes worked out, the news about sterling, the dollar or the economy, high-impact events and the market regime |
+| Lakebase | `trading_live.agent_facts` | A live copy of Gold, replaced in one transaction |
+
+The hourly job reads the Lakebase copy, and reads Gold itself if Lakebase does not answer. The app and the notebook read Gold.
+
+**RAG.** Before round 1, each agent except the Event Calendar searches the AI Search index `gold.rag_chunks_index` (`voting_desk/library.py`):
+
+- **Central bank documents.** 6 agents ask one question about the UK and one about the US, each on their own topic, and get the 2 best
+  passages for each, at most 100 days old.
+- **Past cases.** 8 agents get their 3 most similar earlier votes, with what GBP/USD did in the next 4 hours. An agent finds only
+  its own cases. `src/rag/02c_agent_memory.py` writes them after the nightly job has scored the votes.
+
+A search returns only what was published before the decision. The passages become numbered evidence lines, so a vote can cite them.
+If the search fails, the agents vote on their facts alone and the decision carries a warning.
 
 ## What differs from the article
 
@@ -45,14 +70,15 @@ One decision makes up to 19 model calls, more if an answer has to be corrected, 
 
 The [guide](../docs/agents_guide.md) shows every screen, including how to vote from a notebook without the app.
 
-You need the Bronze tables from [`intelligence-desk`](../intelligence-desk), a SQL warehouse and databricks-sdk 0.180 or later.
+You need the Gold table from [`intelligence-desk`](../intelligence-desk) (`load_bronze`, then `refine_bronze`), a SQL warehouse and databricks-sdk 0.180 or later.
 Copy this folder to your workspace, put your schemas in `app.yaml`, then:
 
     pip install -U databricks-sdk
-    python install.py --bronze posaidon.bronze --desk posaidon.voting_desk --source /Workspace/Users/you@example.com/voting-desk
+    python install.py --gold posaidon.gold --desk posaidon.voting_desk --source /Workspace/Users/you@example.com/voting-desk
 
 This creates 6 tables and the app `agent-bricks-voting-desk`. The Agents page lists apps whose name starts with `agent-`.
-The app may read the 2 Bronze tables and write to `votes` and `decisions`, and gets nothing else.
+The app may read the Gold facts, search the RAG index and write to `votes` and `decisions`, and gets nothing else.
+The install needs that index, so set up [the RAG layer](../README.md#10-the-rag-layer-part-7) first.
 On the Free Edition an app stops after 24 hours. Press Start on its page to use it again.
 
 ## Use
@@ -60,7 +86,7 @@ On the Free Edition an app stops after 24 hours. Press Start on its page to use 
 - **Page:** open the app, press Authorize the first time, and ask about a long or a short trade.
 - **As an agent:** `POST /invocations` with `{"input": [{"role": "user", "content": "What about a long trade?"}]}`.
 - **From the Strategy desk:** see below. To vote on proposals you add by hand, put a row in `proposals` with status
-  `pending`, then run `python run_vote.py --bronze ... --desk ... --warehouse ID`. Proposals older than 1 hour are ignored.
+  `pending`, then run `python run_vote.py --gold ... --desk ... --warehouse ID`. Proposals older than 1 hour are ignored.
 
 Every vote, reason and line of evidence is kept in `votes` and `decisions`.
 
@@ -81,9 +107,9 @@ high-impact event or when the event calendar is out of date, and none after its 
 Version 5 had the same rules on 5-minute candles, but a run every 5 minutes could use up the Free Edition's compute allowance.
 Versions 3 and 4 in `strategies/` belong to posaidon's own desk and have different rules.
 
-Run it a few minutes after an hour closes, on weekdays, after the Bronze load:
+Run it a few minutes after an hour closes, on weekdays, after `load_bronze` and `refine_bronze`:
 
-    python run_strategies.py --bronze posaidon.bronze --desk posaidon.voting_desk --warehouse ID
+    python run_strategies.py --gold posaidon.gold --desk posaidon.voting_desk --warehouse ID
 
 The first run needs `--review`, which creates `strategy_reviews` and saves a back-test of each strategy. Repeat it about once
 a month. A signal older than 1 hour is dropped, and running twice in the same hour adds nothing twice.
@@ -97,7 +123,7 @@ after the hourly Bronze load. A run with no signal calls no model and takes unde
 
 ### Paper trades
 
-With 2 more parameters, `--lakebase-host` and `--lakebase-endpoint` (from your Lakebase project's Connect dialog), an approved
+With 2 more parameters, which also make the agents read the Lakebase copy of the facts, `--lakebase-host` and `--lakebase-endpoint` (from your Lakebase project's Connect dialog), an approved
 trade goes on to posaidon's own risk limits, paper broker and register. This needs the tables from
 `src/desk/02_lakebase_tables.sql`, and `psycopg[binary]` and `databricks-sdk>=0.180` in the job's environment.
 Without them, nothing is traded on paper.
@@ -200,6 +226,8 @@ A second run on the same day writes no second draft.
 - **US payrolls and CPI dates are missing** while the collector for them is paused, so no window protects a trade from
   them. Every decision carries that warning.
 - **The agents are not fully repeatable.** On mixed evidence, the same agent can lean the other way on the next run.
+- **RAG finds what is similar, not what is true.** A passage can be weeks old or beside the point, and a few past cases prove nothing.
+  Whether RAG improves the votes has not been measured.
 - **They can misread evidence,** and a score can contradict its own written reason. Check the cited lines before you trust a reason.
 - **The votes have not been back-tested.** The thresholds are the starting guesses from Part 2.
 - Yahoo prices are for study. Take trading prices from your broker.

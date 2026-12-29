@@ -18,10 +18,13 @@ def main() -> int:
     p.add_argument("--desk", required=True, help="schema of the votes and decisions")
     p.add_argument("--warehouse", required=True, help="SQL warehouse id")
     p.add_argument("--direction", choices=["long", "short"], help="trial proposal instead of the waiting ones")
+    p.add_argument("--lakebase-host", help="with --lakebase-endpoint: read the live copy of the facts")
+    p.add_argument("--lakebase-endpoint")
     a = p.parse_args()
+    lakebase = (a.lakebase_host, a.lakebase_endpoint) if a.lakebase_host and a.lakebase_endpoint else None
     from databricks.sdk import WorkspaceClient
     w = WorkspaceClient()
-    store, llm = SqlStore(w, a.warehouse, a.gold, a.desk), DatabricksModel(w)
+    store, llm = SqlStore(w, a.warehouse, a.gold, a.desk, lakebase), DatabricksModel(w)
     if a.direction:
         print(as_text(run(store, llm, direction=a.direction)))
         return 0
