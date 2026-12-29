@@ -106,7 +106,9 @@ def search_market_context(query: str, as_of: datetime, currency: str = "BOTH",
         raise ValueError("as_of must be timezone-aware (UTC)")
     cutoff = int(as_of.timestamp())
 
-    filters = {"published_epoch <=": cutoff}
+    # The voting desk's agents keep their own past cases in the same index. They are not market context.
+    filters = {"published_epoch <=": cutoff,
+               "event_type": ["central_bank", "macro_release", "news", "strategy", "decision"]}
     if currency in ("GBP", "USD"):
         filters["currency"] = [currency, "BOTH"]
 

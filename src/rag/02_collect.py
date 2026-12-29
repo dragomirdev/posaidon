@@ -18,7 +18,7 @@ Behaviour
 
 Requires
     %pip install feedparser beautifulsoup4
-    Secret posaidon/fred_api_key with a FRED API key.
+    Optional: secret posaidon/fred_api_key with a FRED API key.
 """
 
 # COMMAND ----------
@@ -48,7 +48,11 @@ FRED_SERIES = {
     "PAYEMS": "US nonfarm payrolls",
     "UNRATE": "US unemployment rate",
 }
-FRED_KEY = dbutils.secrets.get("posaidon", "fred_api_key")
+try:
+    FRED_KEY = dbutils.secrets.get("posaidon", "fred_api_key")
+except Exception:                         # no key: collect the central banks only
+    FRED_KEY, FRED_SERIES = None, {}
+    print("no secret posaidon/fred_api_key, so the FRED series are skipped")
 
 
 # -----------------------------------------------------------------------------

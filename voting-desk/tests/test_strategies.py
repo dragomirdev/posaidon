@@ -183,12 +183,11 @@ def test_news_window_fails_closed():
 
     class S:
         def __init__(self, at, ok):
-            self.r = [dict(agent="event_calendar", source="x", series_id="s", record_key="k", observed_at=at, value=None, unit=None,
-                           title="Bank of England rate decision", payload=None, description=None, ingested_at=now - timedelta(hours=1))]
-            self.ok = ok
+            self.r = [dict(agent="event_calendar", line_no=1, kind="event", source="x", series_id="s", observed_at=at,
+                           text="Bank of England rate decision", collector_ok_at=ok)] if ok else []
 
-        def bronze(self, _):
-            return self.r, {"event_calendar": self.ok} if self.ok else {}
+        def facts(self):
+            return self.r
 
     fresh = now - timedelta(hours=1)
     assert "within 30" in clear_of_news(S(now + timedelta(minutes=15), fresh), now, 30)

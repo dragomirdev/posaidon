@@ -2,7 +2,7 @@ command: ["python", "app.py"]
 env:
   - name: WAREHOUSE_ID
     valueFrom: sql-warehouse
-  - name: BRONZE_SCHEMA
-    value: posaidon.bronze
+  - name: GOLD_SCHEMA
+    value: posaidon.gold
   - name: DESK_SCHEMA
     value: posaidon.voting_desk

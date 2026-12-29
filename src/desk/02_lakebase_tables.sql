@@ -184,3 +184,26 @@ BEGIN
                     FOR EACH ROW EXECUTE FUNCTION trading_live.forbid_change()', t || '_no_delete', t);
   END LOOP;
 END $$;
+
+-- -----------------------------------------------------------------------------
+-- agent_facts
+-- What it is : the live copy of posaidon.gold.agent_facts, one row per line of
+--              evidence for the 9 voting agents (voting-desk/).
+-- Purpose    : the agents vote on clean facts without waking a SQL warehouse.
+--              intelligence-desk/refine_bronze replaces all rows every hour.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS agent_facts (
+  agent            text        NOT NULL,   -- the voting agent the line is for
+  line_no          integer     NOT NULL,   -- its place in that agent's evidence, from 1
+  kind             text        NOT NULL,   -- figure, headline, event or regime
+  source           text        NOT NULL,   -- where the fact came from, for example fred
+  series_id        text        NOT NULL,   -- the source's name for the series or feed
+  observed_at      timestamptz NOT NULL,   -- the moment the fact describes
+  value            double precision,       -- the newest figure, if it is one
+  unit             text,                   -- its unit
+  text             text        NOT NULL,   -- the line the agent reads, changes worked out
+  detail           text,                   -- the regime's numbers, as JSON
+  collector_ok_at  timestamptz NOT NULL,   -- when the collector last succeeded; old means abstain
+  built_at         timestamptz NOT NULL,   -- when Gold was built
+  PRIMARY KEY (agent, line_no)
+);

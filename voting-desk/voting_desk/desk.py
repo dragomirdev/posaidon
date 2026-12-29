@@ -1,6 +1,7 @@
 """One full decision: votes, challenge, revised votes, decision."""
 from __future__ import annotations
 
+import json
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -12,13 +13,13 @@ from .decide import Proposal, decide
 from .llm import ModelError, ask
 
 
-def proposal_from_market(rows: list[dict], direction: str) -> Proposal:
+def proposal_from_market(facts: list[dict], direction: str) -> Proposal:
     """A trial proposal at the last GBP/USD price: stop 1.5 ATR away, target twice that. Not a strategy signal."""
-    regime = max((r for r in rows if r["source"] == "derived"), key=lambda r: r["observed_at"], default=None)
-    bar = max((r for r in rows if r["series_id"] == "GBPUSD=X"), key=lambda r: r["observed_at"], default=None)
+    regime = next((f for f in facts if f["kind"] == "regime"), None)
+    bar = next((f for f in facts if f["series_id"] == "GBPUSD=X"), None)
     if not regime or not bar:
-        raise ValueError("no GBP/USD price or regime in Bronze")
-    risk = 1.5 * ev.json.loads(regime["payload"])["atr"] * (1 if direction == "long" else -1)
+        raise ValueError("no GBP/USD price or regime in Gold")
+    risk = 1.5 * json.loads(regime["detail"])["atr"] * (1 if direction == "long" else -1)
     price = bar["value"]
     return Proposal(direction, round(price, 5), round(price - risk, 5), round(price + 2 * risk, 5),
                     strategy="Trial", reasoning="Requested by hand to hear the desk's view. No strategy signal behind it.")
@@ -27,12 +28,26 @@ def proposal_from_market(rows: list[dict], direction: str) -> Proposal:
 def run(store, llm, proposal: Proposal | None = None, direction: str | None = None, now: datetime | None = None,
         voter_model=VOTER_MODEL, challenger_model=CHALLENGER_MODEL, workers=3, progress=lambda s: None) -> dict:
     now = now or datetime.now(timezone.utc)
-    rows, last_ok = store.bronze(now)
-    by_agent = {a: [r for r in rows if r["agent"] == a] for a in VOTERS}
+    facts = store.facts()
+    by_agent = {a: [f for f in facts if f["agent"] == a] for a in VOTERS}
     if proposal is None:
         proposal = proposal_from_market(by_agent["market_regime"], direction)
     proposal.proposal_id = proposal.proposal_id or uuid.uuid4().hex
-    evidence = {a: ev.build(a, by_agent[a], last_ok.get(a), now) for a in VOTERS}
+    evidence = {a: ev.build(a, by_agent[a], now) for a in VOTERS}
+
+    def look_up(a: str) -> str | None:
+        """RAG: adds passages to the evidence. Without them the agent still votes, on its facts alone."""
+        e = evidence[a]
+        if store.library and not e.stale:
+            try:
+                e.lines += store.library.lines(a, e.text(), now)
+            except Exception as err:  # noqa: BLE001
+                return f"{type(err).__name__}: {err}"[:200]
+        return None
+
+    progress("The agents are searching the library")
+    with ThreadPoolExecutor(workers) as pool:
+        failed = {a: why for a, why in zip(VOTERS, pool.map(look_up, VOTERS)) if why}
     system = {a: instructions(a) for a in VOTERS}
     trade = {a: f"PROPOSED TRADE\n{proposal.text()}\n\n" if a in JUDGE_THE_TRADE else "" for a in VOTERS}
     question = {a: f"{trade[a]}TIME NOW\n{now:%a %Y-%m-%d %H:%M} UTC\n\n"
@@ -67,6 +82,8 @@ def run(store, llm, proposal: Proposal | None = None, direction: str | None = No
         progress("Round 1: the agents are voting")
         round1 = list(pool.map(first, VOTERS))
         warnings = [w for e in evidence.values() for w in e.warnings]
+        if failed:
+            warnings.append(f"RAG did not answer for {len(failed)} agents, which voted on their facts alone ({next(iter(failed.values()))})")
         if "back-test not passed" in proposal.strategy:
             warnings.append("This strategy has not passed its back-test. Treat the decision as paper only")
         challenge, round2 = None, round1
@@ -86,7 +103,7 @@ def run(store, llm, proposal: Proposal | None = None, direction: str | None = No
                 round2 = list(pool.map(lambda v: second(v, challenge["argument"]), round1))
 
     checked = datetime.now(timezone.utc) if store.live else now     # the debate takes time; a window may have opened
-    decision = decide(round2, store.weights(), ev.events(ev.newest(by_agent["event_calendar"])), checked,
+    decision = decide(round2, store.weights(), ev.events(by_agent["event_calendar"]), checked,
                       calendar_ok=not evidence["event_calendar"].stale, warnings=warnings)
     if decision.outcome == "TRADE" and not challenge:
         decision.outcome, decision.reason = "NO_TRADE", "The trade was never challenged, so it cannot go ahead."

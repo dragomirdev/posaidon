@@ -1,8 +1,8 @@
 """Run the strategy desk once, a few minutes after an hour closes.
 
-  run_strategies.py --bronze posaidon.bronze --desk posaidon.voting_desk --warehouse ID            propose, then vote
+  run_strategies.py --gold posaidon.gold --desk posaidon.voting_desk --warehouse ID            propose, then vote
   ... --no-vote      only write the proposals
-  ... --lakebase-host HOST --lakebase-endpoint PATH      also risk-check approved trades and open them on paper
+  ... --lakebase-host HOST --lakebase-endpoint PATH      read the facts from Lakebase, risk-check approved trades and open them on paper
   ... --review       back-test every strategy again and save the result first (do this about once a month)
 """
 import argparse
@@ -18,9 +18,9 @@ from voting_desk.llm import DatabricksModel
 from voting_desk.store import SqlStore
 
 
-def once(w, bronze: str, desk: str, warehouse: str, review=False, vote=True, lakebase: tuple | None = None) -> int:
+def once(w, gold: str, desk: str, warehouse: str, review=False, vote=True, lakebase: tuple | None = None) -> int:
     """Returns how many steps failed. `lakebase` is (host, endpoint); without it no paper trade is opened."""
-    store, now = SqlStore(w, warehouse, bronze, desk), datetime.now(timezone.utc)
+    store, now = SqlStore(w, warehouse, gold, desk, lakebase), datetime.now(timezone.utc)
     use_approved(store)              # strategies the human approved in the Learning lab
     bars = fetch_hourly()
     if review:
@@ -55,7 +55,7 @@ def once(w, bronze: str, desk: str, warehouse: str, review=False, vote=True, lak
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--bronze", required=True)
+    p.add_argument("--gold", required=True, help="schema of agent_facts and the RAG index")
     p.add_argument("--desk", required=True)
     p.add_argument("--warehouse", required=True)
     p.add_argument("--review", action="store_true")
@@ -66,6 +66,6 @@ if __name__ == "__main__":
     if bool(a.lakebase_host) != bool(a.lakebase_endpoint):
         p.error("give both --lakebase-host and --lakebase-endpoint, or neither")
     from databricks.sdk import WorkspaceClient
-    if once(WorkspaceClient(), a.bronze, a.desk, a.warehouse, a.review, not a.no_vote,
+    if once(WorkspaceClient(), a.gold, a.desk, a.warehouse, a.review, not a.no_vote,
             (a.lakebase_host, a.lakebase_endpoint) if a.lakebase_host else None):
         sys.exit(1)

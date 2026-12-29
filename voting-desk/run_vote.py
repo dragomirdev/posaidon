@@ -1,6 +1,6 @@
 """Run the voting desk once.
 
-  On Databricks, vote on waiting proposals:  run_vote.py --bronze posaidon.bronze --desk posaidon.voting_desk --warehouse ID
+  On Databricks, vote on waiting proposals:  run_vote.py --gold posaidon.gold --desk posaidon.voting_desk --warehouse ID
   On Databricks, ask for a view:             ... --direction long
 """
 import argparse
@@ -14,14 +14,14 @@ from voting_desk.store import SqlStore
 
 def main() -> int:
     p = argparse.ArgumentParser()
-    p.add_argument("--bronze", required=True, help="schema of intelligence_raw")
+    p.add_argument("--gold", required=True, help="schema of agent_facts and the RAG index")
     p.add_argument("--desk", required=True, help="schema of the votes and decisions")
     p.add_argument("--warehouse", required=True, help="SQL warehouse id")
     p.add_argument("--direction", choices=["long", "short"], help="trial proposal instead of the waiting ones")
     a = p.parse_args()
     from databricks.sdk import WorkspaceClient
     w = WorkspaceClient()
-    store, llm = SqlStore(w, a.warehouse, a.bronze, a.desk), DatabricksModel(w)
+    store, llm = SqlStore(w, a.warehouse, a.gold, a.desk), DatabricksModel(w)
     if a.direction:
         print(as_text(run(store, llm, direction=a.direction)))
         return 0

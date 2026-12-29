@@ -25,7 +25,7 @@ one_at_a_time = threading.Lock()      # a decision makes up to 19 model calls
 def desk():
     from databricks.sdk import WorkspaceClient
     w = WorkspaceClient()
-    return (SqlStore(w, os.environ["WAREHOUSE_ID"], os.environ["BRONZE_SCHEMA"], os.environ["DESK_SCHEMA"]),
+    return (SqlStore(w, os.environ["WAREHOUSE_ID"], os.environ["GOLD_SCHEMA"], os.environ["DESK_SCHEMA"]),
             DatabricksModel(w))
 
 
@@ -54,7 +54,7 @@ def start(body: Ask):
     if not one_at_a_time.acquire(blocking=False):
         raise HTTPException(409, "The desk is already working on a decision. Try again in a minute.")
     job_id = uuid.uuid4().hex
-    job = jobs[job_id] = {"status": "running", "step": "Reading the Bronze table"}
+    job = jobs[job_id] = {"status": "running", "step": "Reading the Gold facts"}
     for old in list(jobs)[:-20]:
         del jobs[old]
 

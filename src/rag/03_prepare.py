@@ -36,7 +36,7 @@ CATALOG = "posaidon"
 spark.conf.set("spark.sql.session.timeZone", "UTC")   # all timestamps in UTC
 
 # Sources whose terms allow storing and reprocessing the text
-LICENSED_SOURCES = ["boe", "fed", "fred", "ons", "strategy", "decision_memory"]
+LICENSED_SOURCES = ["boe", "fed", "fred", "ons", "strategy", "decision_memory", "agent_memory"]
 
 # source -> (currency, event_type) tags used by the search filters
 SOURCE_TAGS = {
@@ -46,6 +46,7 @@ SOURCE_TAGS = {
     "fred": ("USD", "macro_release"),
     "strategy": ("BOTH", "strategy"),
     "decision_memory": ("BOTH", "decision"),
+    "agent_memory": ("BOTH", "case"),        # becomes case_<agent> below: an agent finds only its own cases
 }
 
 
@@ -103,6 +104,9 @@ docs = (raw
     .withColumn("published_ts", F.when(F.col("version") == 1, F.col("published_ts"))
                                  .otherwise(F.greatest("published_ts", "ingest_ts")))
     .join(tags, "source", "left")
+    .withColumn("event_type", F.when(F.col("source") == "agent_memory",
+                                     F.concat(F.lit("case_"), F.substring_index("source_id", ":", 1)))
+                               .otherwise(F.col("event_type")))
     .withColumn("licence_ok", F.col("source").isin(*LICENSED_SOURCES))
     .withColumn("language", F.lit("en")))
 

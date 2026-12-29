@@ -1,6 +1,6 @@
 """Creates the tables and the app. Run it from a Databricks notebook, or from a signed-in computer. Safe to run again.
 
-  python install.py --bronze posaidon.bronze --desk posaidon.voting_desk --source /Workspace/Users/you@example.com/voting-desk
+  python install.py --gold posaidon.gold --desk posaidon.voting_desk --source /Workspace/Users/you@example.com/voting-desk
 """
 import argparse
 from datetime import timedelta
@@ -15,9 +15,9 @@ from voting_desk.store import TABLES, SqlStore
 APP = "agent-bricks-voting-desk"      # the Agents page lists apps whose name starts with "agent-"
 
 
-def install(w: WorkspaceClient, bronze: str, desk: str, source: str, warehouse: str | None = None) -> str:
+def install(w: WorkspaceClient, gold: str, desk: str, source: str, warehouse: str | None = None) -> str:
     warehouse = warehouse or next(iter(w.warehouses.list())).id
-    store = SqlStore(w, warehouse, bronze, desk)
+    store = SqlStore(w, warehouse, gold, desk)
     store.create_tables()
     print(f"tables ready in {desk}")
 
@@ -36,13 +36,13 @@ def install(w: WorkspaceClient, bronze: str, desk: str, source: str, warehouse: 
         w.apps.create_and_wait(wanted, timeout=timedelta(minutes=20))
     app = w.apps.get(APP)
 
-    # The app's own identity may read Bronze and append decisions. It gets nothing else.
+    # The app's own identity may read the Gold facts, search the RAG index and append decisions. It gets nothing else.
     who = f"`{app.service_principal_client_id}`"
     store.sql(f"GRANT USE CATALOG ON CATALOG {desk.split('.')[0]} TO {who}")
-    for schema in {bronze, desk}:
+    for schema in {gold, desk}:
         store.sql(f"GRANT USE SCHEMA ON SCHEMA {schema} TO {who}")
-    for table in ("intelligence_raw", "intelligence_runs"):
-        store.sql(f"GRANT SELECT ON TABLE {bronze}.{table} TO {who}")
+    for table in ("agent_facts", "rag_chunks_index"):
+        store.sql(f"GRANT SELECT ON TABLE {gold}.{table} TO {who}")
     for table in TABLES:
         rights = "SELECT, MODIFY" if table in ("votes", "decisions") else "SELECT"
         store.sql(f"GRANT {rights} ON TABLE {desk}.{table} TO {who}")
@@ -58,11 +58,11 @@ def install(w: WorkspaceClient, bronze: str, desk: str, source: str, warehouse: 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--bronze", required=True)
+    p.add_argument("--gold", required=True)
     p.add_argument("--desk", required=True)
     p.add_argument("--source", required=True, help="workspace folder that holds app.py")
     p.add_argument("--warehouse", help="SQL warehouse id; the first one by default")
     a = p.parse_args()
-    if a.bronze.count(".") != 1 or a.desk.count(".") != 1:
+    if a.gold.count(".") != 1 or a.desk.count(".") != 1:
         p.error("give schemas as catalog.schema")
-    print(install(WorkspaceClient(), a.bronze, a.desk, a.source, a.warehouse))
+    print(install(WorkspaceClient(), a.gold, a.desk, a.source, a.warehouse))

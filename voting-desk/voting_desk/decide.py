@@ -73,7 +73,7 @@ def decide(votes: list[Vote], weights: dict[str, float], high_impact: list[dict]
     elif not calendar_ok:
         d.outcome, d.reason = "VETO", "The event calendar is stale, so the no-trade windows are unknown."
     elif ahead and d.exit_by <= now:
-        d.outcome, d.reason = "VETO", f"No-trade window: {ahead[0]['title']} at {ahead[0]['observed_at']:%H:%M} UTC."
+        d.outcome, d.reason = "VETO", f"No-trade window: {ahead[0]['text']} at {ahead[0]['observed_at']:%H:%M} UTC."
     elif len(active) < QUORUM:
         d.outcome, d.reason = "NO_QUORUM", f"{len(active)} agents had fresh data and voted; {QUORUM} are needed."
     elif d.score is None:

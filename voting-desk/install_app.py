@@ -14,7 +14,7 @@ dbutils.library.restartPython()
 
 # COMMAND ----------
 
-dbutils.widgets.text("bronze", "posaidon.bronze")
+dbutils.widgets.text("gold", "posaidon.gold")
 dbutils.widgets.text("desk", "posaidon.voting_desk")
 
 # COMMAND ----------
@@ -25,4 +25,4 @@ from databricks.sdk import WorkspaceClient
 
 from install import install
 
-print(install(WorkspaceClient(), dbutils.widgets.get("bronze"), dbutils.widgets.get("desk"), os.getcwd()))
+print(install(WorkspaceClient(), dbutils.widgets.get("gold"), dbutils.widgets.get("desk"), os.getcwd()))

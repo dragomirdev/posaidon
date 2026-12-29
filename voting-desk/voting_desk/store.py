@@ -1,14 +1,15 @@
-"""Reads Bronze and writes the decision register: through a SQL warehouse, or from local files for a dry run."""
+"""Reads the cleaned facts from Lakebase or Gold, and writes the decision register through a SQL warehouse."""
 from __future__ import annotations
 
-import csv
 import json
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
-FIELDS = ["agent", "source", "series_id", "record_key", "observed_at", "value", "unit", "title", "payload",
-          "description", "ingested_at"]
+from .library import Library
+
+FACTS = ["agent", "line_no", "kind", "source", "series_id", "observed_at", "value", "unit", "text", "detail",
+         "collector_ok_at", "built_at"]          # the columns of Gold agent_facts, and of its live copy in Lakebase
 TABLES = {
     "proposals": """proposal_id STRING, created_at TIMESTAMP, status STRING, pair STRING, direction STRING, entry DOUBLE,
         stop DOUBLE, target DOUBLE, strategy STRING, timeframe STRING, hold_hours DOUBLE, reasoning STRING""",
@@ -33,10 +34,11 @@ def _time(x):
     return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
-def _row(d: dict) -> dict:
-    d["observed_at"], d["ingested_at"] = _time(d["observed_at"] or None), _time(d["ingested_at"])
-    d["value"] = float(d["value"]) if d["value"] not in (None, "") else None
-    return d
+def _fact(row) -> dict:
+    f = dict(zip(FACTS, row))
+    f.update({k: _time(f[k]) for k in ("observed_at", "collector_ok_at", "built_at")})
+    f["line_no"], f["value"] = int(f["line_no"]), None if f["value"] is None else float(f["value"])
+    return f
 
 
 def records(r: dict) -> tuple[list[dict], dict]:
@@ -57,41 +59,13 @@ def records(r: dict) -> tuple[list[dict], dict]:
         "full_record": json.dumps(r, default=str)}
 
 
-class LocalStore:
-    """bronze-sample.csv in, decisions.jsonl out. The newest `ingested_at` stands in for the last good run."""
-    live = False
-
-    def __init__(self, csv_file: str, out: str | None = None):
-        csv.field_size_limit(10 ** 9)
-        with open(csv_file, encoding="utf-8-sig", newline="") as f:
-            self.rows = [_row(r) for r in csv.DictReader(f)]
-        for r in self.rows:
-            r["description"] = json.loads(r["payload"]).get("description")
-        self.out = Path(out) if out else None
-
-    def bronze(self, now):
-        rows = [r for r in self.rows if r["ingested_at"] <= now]
-        last: dict = {}
-        for r in rows:
-            last[r["agent"]] = max(last.get(r["agent"], r["ingested_at"]), r["ingested_at"])
-        return rows, last
-
-    def weights(self):
-        return {}
-
-    def save(self, result):
-        records(result)
-        if self.out:
-            self.out.parent.mkdir(parents=True, exist_ok=True)
-            with self.out.open("a") as f:
-                f.write(json.dumps(result, default=str) + "\n")
-
-
 class SqlStore:
     live = True
 
-    def __init__(self, workspace, warehouse_id: str, bronze: str, desk: str, save: bool = True):
-        self.w, self.warehouse, self.bronze_schema, self.desk, self.saving = workspace, warehouse_id, bronze, desk, save
+    def __init__(self, workspace, warehouse_id: str, gold: str, desk: str, lakebase: tuple | None = None):
+        """`gold` is the schema of agent_facts and of the RAG index. `lakebase` is (host, endpoint) of the live copy, if any."""
+        self.w, self.warehouse, self.gold, self.desk, self.lakebase = workspace, warehouse_id, gold, desk, lakebase
+        self.library = Library(workspace, f"{gold}.rag_chunks_index")
 
     def sql(self, statement: str, **params) -> list[list]:
         from databricks.sdk.service.sql import StatementParameterListItem, StatementState as S
@@ -115,25 +89,32 @@ class SqlStore:
         for name, columns in TABLES.items():
             self.sql(f"CREATE TABLE IF NOT EXISTS {self.desk}.{name} ({columns}) USING DELTA")
 
-    def bronze(self, now):
-        at = now.isoformat()
+    def facts(self) -> list[dict]:
+        """What the agents may read: the cleaned facts, from Lakebase if this run can reach it, else from Gold."""
+        if self.lakebase:
+            try:
+                return self._live_facts()
+            except Exception as e:  # noqa: BLE001 - Gold holds the same rows
+                print(f"Lakebase facts not available, reading Gold instead: {type(e).__name__}: {e}"[:400])
         utc = "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX"
-        rows = self.sql(
-            f"""SELECT agent, source, series_id, record_key, date_format(observed_at, "{utc}"), value, unit, title,
-                       CASE WHEN source = 'derived' THEN payload END, left(get_json_object(payload, '$.description'), 400),
-                       date_format(ingested_at, "{utc}")
-                FROM {self.bronze_schema}.intelligence_raw
-                WHERE ingested_at <= CAST(:at AS TIMESTAMP) AND observed_at IS NOT NULL
-                QUALIFY row_number() OVER (PARTITION BY agent, source, series_id ORDER BY observed_at DESC, ingested_at DESC) <= 500""",
-            at=at)
-        runs = self.sql(
-            f"""SELECT agent, date_format(max(finished_at), "{utc}") FROM {self.bronze_schema}.intelligence_runs
-                WHERE status IN ('ok', 'partial') AND finished_at <= CAST(:at AS TIMESTAMP) GROUP BY agent""", at=at)
-        return [_row(dict(zip(FIELDS, r))) for r in rows], {a: _time(t) for a, t in runs}
+        cols = [f'date_format({c}, "{utc}")' if c in ("observed_at", "collector_ok_at", "built_at") else c for c in FACTS]
+        return [_fact(r) for r in self.sql(f"SELECT {', '.join(cols)} FROM {self.gold}.agent_facts ORDER BY agent, line_no")]
+
+    def _live_facts(self) -> list[dict]:
+        import os
+        import sys
+        os.environ["LAKEBASE_HOST"], os.environ["LAKEBASE_ENDPOINT"] = self.lakebase
+        folder = str(Path(__file__).resolve().parents[2] / "src" / "desk")
+        if folder not in sys.path:
+            sys.path.append(folder)
+        import lakebase      # signs in to Databricks when it is loaded
+        with lakebase.connect(autocommit=True) as conn:
+            rows = conn.execute(f"SELECT {', '.join(FACTS)} FROM trading_live.agent_facts ORDER BY agent, line_no").fetchall()
+        if not rows:
+            raise RuntimeError("trading_live.agent_facts is empty")
+        return [_fact(r) for r in rows]
 
     def weights(self):
-        if not self.saving:
-            return {}
         got = self.sql(f"""SELECT agent, weight FROM {self.desk}.agent_weights
                            QUALIFY row_number() OVER (PARTITION BY agent ORDER BY set_at DESC) = 1""")
         return {a: min(3.0, max(0.0, float(w))) for a, w in got}
@@ -146,10 +127,9 @@ class SqlStore:
                  f"(SELECT explode(from_json(:rows, 'array<struct<{struct}>>')) AS r)", rows=json.dumps(rows))
 
     def save(self, result):
-        if self.saving:
-            votes, decision = records(result)
-            self.insert("votes", votes)
-            self.insert("decisions", [decision])     # last: a decision row means its votes are complete
+        votes, decision = records(result)
+        self.insert("votes", votes)
+        self.insert("decisions", [decision])     # last: a decision row means its votes are complete
 
     def pending(self) -> list[dict]:
         """Proposals from a strategy that are at most 1 hour old and have no decision yet."""

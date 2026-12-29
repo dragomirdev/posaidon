@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 
 from voting_desk.decide import Proposal
-from voting_desk.evidence import build, events, market_open, newest
+from voting_desk.evidence import build, events, market_open
 
 from .backtest import review
 from .bars import HOUR
@@ -40,14 +40,13 @@ def scan(bars: pd.DataFrame, now: datetime, statuses: dict[str, str], strategies
 
 def clear_of_news(store, now: datetime, minutes: int) -> str | None:
     """Why a strategy must stay out because of the calendar, or None."""
-    rows, last_ok = store.bronze(now)
-    rows = [r for r in rows if r["agent"] == "event_calendar"]
-    stale = build("event_calendar", rows, last_ok.get("event_calendar"), now).stale
+    facts = [f for f in store.facts() if f["agent"] == "event_calendar"]
+    stale = build("event_calendar", facts, now).stale
     if stale:
         return f"the event calendar is not usable: {stale}"
-    for e in events(newest(rows)):
+    for e in events(facts):
         if abs(e["observed_at"] - now) <= timedelta(minutes=minutes):
-            return f"{e['title']} is within {minutes} minutes"
+            return f"{e['text']} is within {minutes} minutes"
     return None
 
 

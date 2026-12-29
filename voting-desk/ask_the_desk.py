@@ -14,7 +14,7 @@ dbutils.library.restartPython()
 
 # COMMAND ----------
 
-dbutils.widgets.text("bronze", "posaidon.bronze")
+dbutils.widgets.text("gold", "posaidon.gold")
 dbutils.widgets.text("desk", "posaidon.voting_desk")
 dbutils.widgets.dropdown("direction", "long", ["long", "short"])
 
@@ -28,6 +28,6 @@ from voting_desk.store import SqlStore
 
 w = WorkspaceClient()
 warehouse = next(iter(w.warehouses.list())).id      # the Free Edition has one
-store = SqlStore(w, warehouse, dbutils.widgets.get("bronze"), dbutils.widgets.get("desk"))
+store = SqlStore(w, warehouse, dbutils.widgets.get("gold"), dbutils.widgets.get("desk"))
 store.create_tables()
 print(as_text(run(store, DatabricksModel(w), direction=dbutils.widgets.get("direction"))))
