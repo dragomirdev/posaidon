@@ -81,6 +81,13 @@ Run it a few minutes after an hour closes, on weekdays, after the Bronze load:
 The first run needs `--review`, which creates `strategy_reviews` and saves a back-test of each strategy. Repeat it about once
 a month. A signal older than 1 hour is dropped, and running twice in the same hour adds nothing twice.
 
+### Schedule
+
+Signals expire after 1 hour, so run it every hour. In Databricks, create a job with one Python script task: source Workspace,
+path `run_strategies.py` in this folder, the 3 parameters above, and a serverless environment with `databricks-sdk`,
+`pandas>=2.2` and `requests`. Cron `0 20 * ? * MON-FRI`, time zone Europe/London, at most 1 run at a time. That is 10 minutes
+after the hourly Bronze load. A run with no signal calls no model and takes under a minute.
+
 ### Back-test, 14 March 2024 to 28 December 2026
 
 Hourly Yahoo bars, 2 pips of cost per trade (1.5 spread, 0.5 slippage). R is the amount risked on one trade.

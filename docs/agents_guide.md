@@ -87,6 +87,8 @@ In step 5 you choose the direction. Here 3 rule-based strategies look for a trad
 
 Most runs find no signal, which is normal. A signal older than 1 hour is dropped.
 
+To run it every hour, click **Schedule** as in step 4 and enter the cron `0 20 * ? * MON-FRI`, time zone **Europe/London**. That is 10 minutes after the Bronze load. Leave `review` on `no`.
+
 **None of the 3 strategies passed its back-test.** Their proposals still go to the vote, labelled as not passed, so treat them as paper trades only. The rules and results are in [the voting desk README](../voting-desk/README.md#the-strategy-desk).
 
 ## Step 7. Optional: put the agents on the Agents page
