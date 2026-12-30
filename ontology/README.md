@@ -1,6 +1,7 @@
 # The Posaidon Ontology and Ask Posaidon
 
 Ask the trading desk questions in plain English, such as "What was the best algorithm?", and get an answer with numbers.
+This is the code for Part 9 of the series, [Ask Posaidon: Teaching an AI Trading Desk What Its Own Numbers Mean](https://www.linkedin.com/pulse/ask-posaidon-teaching-ai-trading-desk-what-its-own-mean-kovacevic-zcnce/).
 
 - **The ontology** gives each term and number of the desk one definition, in Databricks Unity Catalog.
 - **Ask Posaidon** is a Genie Agent that answers from those definitions. It cannot vote, trade or change anything.

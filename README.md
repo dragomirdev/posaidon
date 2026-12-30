@@ -15,6 +15,7 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 | 6 | [Improving the AI Trading Desk: Lakebase for the Live Session, Lakehouse for History](https://www.linkedin.com/pulse/improving-ai-trading-desk-lakebase-live-session-dragomir-kovacevic-kw7ce/) – code: [1 of 2](https://www.linkedin.com/pulse/posaidon-part-6-implementation-1-2-tables-features-rules-kovacevic-kkhge/), [2 of 2](https://www.linkedin.com/pulse/posaidon-part-6-implementation-2-risk-decisions-models-kovacevic-nwcxe/) |
 | 7 | [Giving Posaidon a Memory: RAG for the AI Trading Desk](https://www.linkedin.com/pulse/giving-posaidon-memory-rag-ai-trading-desk-dragomir-kovacevic-5m1ze/) |
 | 8 | [Watching Posaidon: the AI Trading Desk Dashboard](https://www.linkedin.com/pulse/watching-posaidon-ai-trading-desk-dashboard-dragomir-kovacevic-owace/) |
+| 9 | [Ask Posaidon: Teaching an AI Trading Desk What Its Own Numbers Mean](https://www.linkedin.com/pulse/ask-posaidon-teaching-ai-trading-desk-what-its-own-mean-kovacevic-zcnce/) – code and steps: [the ontology and Ask Posaidon](ontology/README.md) |
 
 > ⚠️ **For demonstration only.** Posaidon is an educational experiment on a paper account. Nothing in this repository is financial advice, investment advice or a recommendation to buy or sell anything. I am not a financial adviser, and I take no responsibility in any shape or form for any decision, trade, investment or loss made by anyone on the basis of this code. Trading foreign exchange carries a high level of risk and you can lose more than you put in. Run it in **paper mode** only, and speak to a qualified adviser before you risk real money.
 
@@ -24,7 +25,7 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 
 **New: [the 9 data agents and the 9 voting agents, where to go and what to do](docs/agents_guide.md).** They run on their own schedule, separately from the decision cycle described below.
 
-**New: [Ask Posaidon](ontology/README.md).** Ask the desk questions in plain English, such as "What was the best algorithm?". The page shows how to set it up and [how to open it](ontology/README.md#open-ask-posaidon).
+**New: [Ask Posaidon](ontology/README.md) (Part 9).** Ask the desk questions in plain English, such as "What was the best algorithm?". The page shows how to set it up and [how to open it](ontology/README.md#open-ask-posaidon).
 
 ![Data flow in 10 steps: 9 data agents collect facts into Bronze, code cleans them into Silver and Gold, Lakebase and RAG serve them, 4 strategies propose trades, 9 separate AI agents vote, the trade is made on paper, and 5 Learning lab agents learn from the result](docs/data_flow_diagram.png)
 
