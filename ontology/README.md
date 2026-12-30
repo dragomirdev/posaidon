@@ -10,6 +10,13 @@ Ask the trading desk questions in plain English, such as "What was the best algo
 *A real answer from 30 December 2026. "Best" is not "proven": no strategy passed the back-test, and Ask Posaidon says so.
 It is an example, not trading advice.*
 
+## The ontology at a glance
+
+![The Posaidon Trading Desk domain in Databricks Discover, linked to 6 pages, 4 metric views, 1 agent, 7 certified assets and 11 other assets. The panel on the right lists the 6 pages](../docs/posaidon_ontology.png)
+
+*The domain Posaidon Trading Desk, under **Discover** > **Ontology**. The 6 pages on the right explain the desk's terms, the 4 metric views
+define its numbers, and the 1 agent is Ask Posaidon. Click a box to see what is in it.*
+
 ## What is in this folder
 
 | File | What it is |
