@@ -68,6 +68,14 @@ The diagram uses the desk names from Part 2 of the series:
 
 The [voting desk](voting-desk) from Part 2 is the separate band below the decision service. It has its own strategies and its own vote. Its agents read cleaned Gold facts and search the RAG index, never Bronze. It can take an approved trade through the same loss limits to the same paper broker and Lakebase register. Its risk check runs **inside its own jobs, not in the `posaidon-risk` app**, so it is less independent than the one described in 1.2. See [Paper trades](voting-desk/README.md#paper-trades), and don't run it at the same time as `posaidon-desk-cycle`.
 
+This is the voting desk's app after someone asked it about a long trade:
+
+<img src="docs/voting_desk_app.png" width="720" alt="Voting desk app after Ask about a long trade: NO TRADE, score -0.55 where +0.35 is needed, agreement 6% where 60% is needed, then the Challenger's case and the first agent's vote">
+
+*30 December 2026: the 9 AI agents turned this long GBP/USD trade down, with a score of -0.55 (+0.35 needed) and 6% agreement (60% needed). It was asked about by hand,
+not signalled by a strategy. The picture shows the first of the 9 votes. [How to read the answer](voting-desk/README.md#example-asking-about-a-long-trade) and
+[how to ask the desk yourself](docs/agents_guide.md#step-5-ask-the-9-ai-agents-for-a-vote). An example, not trading advice.*
+
 - **Lakehouse (Delta Lake + Unity Catalog)**, catalog `posaidon`: market data, features, strategy versions, history and research.
 - **Lakebase (managed PostgreSQL)**, schema `trading_live`: the live session — decisions, votes, risk checks, orders and positions. The register is append-only, enforced by database triggers.
 - **Strategy rules are versioned configuration**: YAML files in Git → `config.strategy_config` → a version moves from `draft` to `backtested` to `live`, and only a human promotes it.
