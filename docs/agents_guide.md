@@ -123,6 +123,10 @@ This installs the voting desk as an app with its own web page.
 
 It is listed as one app, `agent-bricks-voting-desk`, on the **Agents** page and under **Compute** > **Apps**. On the Free Edition it stops after 24 hours: open its page and press **Start**.
 
+## Step 8. Optional: ask questions with Ask Posaidon
+
+Ask Posaidon is a Genie Agent that answers questions about the votes, back-tests and paper trades in plain English. [The ontology README](../ontology/README.md) shows how to set it up and open it. It needs no app slot.
+
 ## Switch on the paused data sources
 
 Four sources are in the code but switched off:
