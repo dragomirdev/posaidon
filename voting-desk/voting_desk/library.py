@@ -41,6 +41,7 @@ NO_LIBRARY = {"event_calendar"}     # it only compares dates, which code does be
 
 
 EMBEDDING_MODEL = "databricks-gte-large-en"     # the same model as in src/rag/03_prepare.py
+HALF_LIFE = timedelta(days=60)      # a statement this old counts half as much as one from today
 CANDIDATES = 200                    # the closest passages by meaning, which are then also ranked by their words
 
 
@@ -91,6 +92,9 @@ class Library:
         score = {i: 1 / (60 + i) for i in range(len(hits))}
         for place, i in enumerate(by_words(query, [h["text"] for h in hits])):
             score[i] += 1 / (60 + place)
+        if kind == "central_bank":      # of two similar statements the newer one counts: it may have overtaken the other
+            for i, h in enumerate(hits):
+                score[i] *= 0.5 ** ((until - int(float(h["published_epoch"]))) / HALF_LIFE.total_seconds())
         return [hits[i] for i in sorted(score, key=lambda i: -score[i])[:k]]
 
     def lines(self, agent: str, facts: str, now: datetime) -> list[str]:

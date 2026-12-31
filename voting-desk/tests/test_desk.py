@@ -263,6 +263,14 @@ def test_the_words_of_the_question_move_a_passage_up():
     assert [h["chunk_id"] for h in got] == ["c", "a"]
 
 
+def test_the_newer_of_two_equal_statements_comes_first():
+    old, new = (str(int((NOW - timedelta(days=d)).timestamp())) for d in (40, 2))
+    rows = [["nov", "Bank Rate raised", old, "boe"], ["dec", "Bank Rate held", new, "boe"]]
+    search = Passages(rows=rows).library().search
+    assert search("Bank Rate", NOW, "central_bank", "GBP", 1)[0]["chunk_id"] == "dec"
+    assert search("Bank Rate", NOW, "case_inflation", None, 1)[0]["chunk_id"] == "nov"      # past cases go by likeness alone
+
+
 def test_without_rag_the_agents_still_vote_and_say_so():
     r = run(Store(library=Passages(fail=True).library()), Model(), direction="long", now=NOW)
     assert r["decision"]["outcome"] == "TRADE" and any("RAG did not answer for 8" in w for w in r["decision"]["warnings"])
