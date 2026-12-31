@@ -41,7 +41,7 @@ NO_LIBRARY = {"event_calendar"}     # it only compares dates, which code does be
 
 
 EMBEDDING_MODEL = "databricks-gte-large-en"     # the same model as in src/rag/03_prepare.py
-HALF_LIFE = timedelta(days=60)      # a statement this old counts half as much as one from today
+HALF_LIFE = timedelta(days=1460)    # a light touch: 6 weeks of age only decide between statements that match about equally
 CANDIDATES = 200                    # the closest passages by meaning, which are then also ranked by their words
 
 
