@@ -33,6 +33,8 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 
 **New: [Lakewatch](lakewatch/README.md) (Part 11).** 3 rules that raise an alert when a trade skips the vote, a voting weight is changed by hand, or the hourly voting job goes quiet.
 
+**New: [the architecture folder](architecture/README.md) (Part 12).** The TOGAF® picture of the whole system: principles, requirements, building blocks, roadmap, decisions and risks. Start with [what can be added next](architecture/evolution.md).
+
 ![Data flow in 10 steps: 9 data agents collect facts into Bronze, code cleans them into Silver and Gold, Lakebase and RAG serve them, 4 strategies propose trades, 9 separate AI agents vote, the trade is made on paper, and 5 Learning lab agents learn from the result](docs/data_flow_diagram.png)
 
 *How information flows through 3 separate teams of agents: 9 data agents collect, 9 voting agents vote, and 5 Learning lab agents draft improvements. An editable vector version is in [`docs/data_flow_diagram.svg`](docs/data_flow_diagram.svg).*
@@ -302,6 +304,7 @@ posaidon/
   voting-desk/                   # Part 2: 9 AI agents that vote on a trade, 4 strategies that propose one (advice only)
   ontology/                      # Unity Catalog metric views, pages and the Genie Agent "Ask Posaidon"
   voting-report/                 # the daily voting report: a Lakeflow Designer flow, block by block, and the same in SQL
+  architecture/                  # Part 12: the TOGAF® picture, with principles, requirements, roadmap, decisions and risks
   docs/
     agents_guide.md              # where to go and what to do for those two
     posaidon_architecture.png    # the architecture diagram used in this README (and .svg)
@@ -654,7 +657,7 @@ Human-only actions: promoting a strategy version (`posaidon-strategy-promote`), 
 
 **Demo purposes only.** Everything in this repository, the architecture, the code and every number and diagram, is a demonstration built for a paper-trading account. It is not financial advice, investment advice or a recommendation to buy or sell anything. I am not a financial adviser, and I take no responsibility in any shape or form for any decision, trade, investment or loss made by anyone on the basis of this code. Trading foreign exchange carries a high level of risk and you can lose more than you put in; test any system on a paper account first, and speak to a qualified adviser before you risk real money. The software is provided "as is", without warranty of any kind.
 
-Databricks™, Delta Lake, Lakebase, Lakeflow, Unity Catalog, AI/BI, AI Search and MLflow are trademarks of Databricks, Inc. Claude® is a trademark of Anthropic. OpenAI and GPT are trademarks of OpenAI. Llama is a trademark of Meta Platforms, Inc. Yahoo Finance is a trademark of Yahoo. PyCharm™ is a trademark of JetBrains s.r.o. PostgreSQL is a trademark of the PostgreSQL Community Association.
+Databricks™, Delta Lake, Lakebase, Lakeflow, Unity Catalog, AI/BI, AI Search and MLflow are trademarks of Databricks, Inc. Claude® is a trademark of Anthropic. OpenAI and GPT are trademarks of OpenAI. Llama is a trademark of Meta Platforms, Inc. Yahoo Finance is a trademark of Yahoo. PyCharm™ is a trademark of JetBrains s.r.o. PostgreSQL is a trademark of the PostgreSQL Community Association. TOGAF® is a registered trademark of The Open Group.
 
 ---
 
