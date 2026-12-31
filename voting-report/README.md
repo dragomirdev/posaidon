@@ -1,7 +1,8 @@
 # The daily voting report, built in Lakeflow Designer
 
 Every morning you get an email that says what the [voting desk](../voting-desk/README.md) did the day before: one line per strategy,
-with each agent's votes attached as a CSV file. This is the code and the steps for Part 10 of the series.
+with each agent's votes attached as a CSV file. This is the code and the steps for Part 10 of the series,
+[The Morning Report I Didn't Have to Code](https://www.linkedin.com/pulse/part-10-morning-report-i-didnt-have-code-dragomir-kovacevic-ulwze/).
 
 Lakeflow Designer is the drag-and-drop tool in Databricks. You connect blocks on a canvas, and Databricks turns them into code it can run and
 schedule. It worked on the Free Edition in December 2026, under **Visual Data Prep** in the left menu.
