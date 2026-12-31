@@ -1,0 +1,32 @@
+catalog_name: lakewatch
+schema_name: detection
+rule_name: posaidon_hourly_vote_missing
+description: The hourly voting job never started, or it failed.
+severity: High
+fidelity: FIDELITY_HIGH
+category: Behavioral
+objective: Notice when the voting desk goes quiet, because a silent desk looks the same as a desk with no trade to propose.
+runbook: |-
+  1. List the missed hours from posaidon.watch.hourly_votes and split them into NEVER STARTED and FAILED.
+  2. NEVER STARTED for several hours in a row points to the platform, for example the daily quota. Check system.billing.usage for that day.
+  3. FAILED points to our own job or its database. Look at system.lakeflow.job_run_timeline for the same hours.
+  4. Check whether the latest hour is OK again.
+mitre: []
+deduplication: DEDUPLICATION_ENABLED
+schedule:
+  cron_expression: 0 48 4 * * ?
+  enabled: true
+batch:
+  sql:
+    query: |-
+      SELECT due_at, state
+      FROM posaidon.watch.hourly_votes
+      WHERE IN_TIMERANGE(due_at)
+        AND state <> 'OK'
+  warehouse_id: YOUR_WAREHOUSE_ID
+timerange:
+  extend_lookback: 3h
+output:
+  summary: The hourly voting job failed or never started
+  default_context: true
+  event_time_column: due_at

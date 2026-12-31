@@ -1,0 +1,33 @@
+catalog_name: lakewatch
+schema_name: detection
+rule_name: posaidon_weight_changed_by_hand
+description: A voting weight changed outside the nightly Learning lab job, or by more than the lab may change it.
+severity: High
+fidelity: FIDELITY_HIGH
+category: Static Signature
+objective: Only the Learning lab may change how much an agent's vote counts, by at most 0.05 a day and between 0.5 and 1.5.
+runbook: |-
+  1. If is_drill is true, this is a fire drill. The expected verdict is benign positive.
+  2. Compare weight_before, weight_after and reason. The lab's reasons start with "Learning lab:".
+  3. If nobody meant to change it, add a row that sets the old weight again. Never delete the row, it is the evidence.
+mitre: []
+deduplication: DEDUPLICATION_ENABLED
+schedule:
+  cron_expression: 0 48 4 * * ?
+  enabled: true
+batch:
+  sql:
+    query: |-
+      SELECT set_at, agent, weight_before, weight_after, reason, is_drill
+      FROM posaidon.watch.weight_changes
+      WHERE IN_TIMERANGE(set_at)
+        AND (reason IS NULL OR reason NOT LIKE 'Learning lab:%'
+             OR abs(weight_after - weight_before) > 0.0501
+             OR weight_after NOT BETWEEN 0.5 AND 1.5)
+  warehouse_id: YOUR_WAREHOUSE_ID
+timerange:
+  extend_lookback: 3h
+output:
+  summary: Voting weight changed outside the Learning lab
+  default_context: true
+  event_time_column: set_at

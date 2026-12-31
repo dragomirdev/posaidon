@@ -1,0 +1,31 @@
+catalog_name: lakewatch
+schema_name: detection
+rule_name: posaidon_trade_without_approval
+description: A paper trade was opened with no approved vote behind it.
+severity: Critical
+fidelity: FIDELITY_HIGH
+category: Static Signature
+objective: No trade may skip the 9 voting agents.
+runbook: |-
+  1. If is_drill is true, this is a fire drill. The expected verdict is benign positive.
+  2. Look up decision_id in posaidon.voting_desk.decisions. Is there a decision, and was its outcome TRADE in the same direction?
+  3. If there is none, pause the voting job and find out what wrote the row.
+mitre: []
+deduplication: DEDUPLICATION_ENABLED
+schedule:
+  cron_expression: 0 48 4 * * ?
+  enabled: true
+batch:
+  sql:
+    query: |-
+      SELECT at, decision_id, direction, strategy, units, price, decision_outcome, is_drill
+      FROM posaidon.watch.opened_trades
+      WHERE IN_TIMERANGE(at)
+        AND NOT approved
+  warehouse_id: YOUR_WAREHOUSE_ID
+timerange:
+  extend_lookback: 3h
+output:
+  summary: Paper trade opened without an approved vote
+  default_context: true
+  event_time_column: at

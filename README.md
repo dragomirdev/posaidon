@@ -30,6 +30,8 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 
 **New: [the daily voting report](voting-report/README.md) (Part 10).** A Lakeflow Designer flow that emails you each morning what the voting desk did the day before.
 
+**New: [Lakewatch](lakewatch/README.md) (Part 11).** 3 rules that raise an alert when a trade skips the vote, a voting weight is changed by hand, or the hourly voting job goes quiet.
+
 ![Data flow in 10 steps: 9 data agents collect facts into Bronze, code cleans them into Silver and Gold, Lakebase and RAG serve them, 4 strategies propose trades, 9 separate AI agents vote, the trade is made on paper, and 5 Learning lab agents learn from the result](docs/data_flow_diagram.png)
 
 *How information flows through 3 separate teams of agents: 9 data agents collect, 9 voting agents vote, and 5 Learning lab agents draft improvements. An editable vector version is in [`docs/data_flow_diagram.svg`](docs/data_flow_diagram.svg).*
