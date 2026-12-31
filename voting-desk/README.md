@@ -45,6 +45,8 @@ If the cleaning has not run, the newest bar is too old and nothing is proposed.
 
 The hourly job reads the Lakebase copy, and reads Gold itself if Lakebase does not answer. The app and the notebook read Gold.
 
+After a day over the free quota, Databricks can leave Lakebase disabled. The hourly jobs check for that and switch it back on.
+
 **RAG.** Before round 1, each agent except the Event Calendar searches the AI Search index `gold.rag_chunks_index` (`voting_desk/library.py`):
 
 - **Central bank documents.** 6 agents ask one question about the UK and one about the US, each on their own topic, and get the 2 best

@@ -45,6 +45,7 @@ if dbutils.widgets.get("lakebase_host").strip():
     import lakebase
 
     lakebase.configure_from_widgets(dbutils)
+    lakebase.enable_if_disabled()
     with lakebase.connect(autocommit=True) as conn:
         refine.to_lakebase(conn, done["gold"])
     print("copied to Lakebase: trading_live.agent_facts")

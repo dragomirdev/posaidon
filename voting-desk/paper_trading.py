@@ -193,6 +193,7 @@ def trade_on_paper(store, bars: pd.DataFrame, host: str, endpoint: str, new_trad
         if now - at > FRESH_PRICE:
             raise RuntimeError(f"the last price is from {at:%Y-%m-%d %H:%M} UTC")
         import lakebase      # signs in to Databricks when it is loaded
+        lakebase.enable_if_disabled()
         with lakebase.connect(autocommit=True) as conn:
             conn.execute("SELECT pg_advisory_lock(5813)")     # 2 runs at once take turns
             desk = PaperDesk(conn, store, d5(price), now)

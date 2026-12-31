@@ -21,6 +21,7 @@ Requires
     databricks-sdk, psycopg[binary]
 """
 import os
+import time
 
 import psycopg
 from databricks.sdk import WorkspaceClient
@@ -70,3 +71,36 @@ def connect(autocommit: bool = False) -> psycopg.Connection:
 def configure_from_widgets(dbutils) -> None:
     os.environ["LAKEBASE_HOST"] = dbutils.widgets.get("lakebase_host")
     os.environ["LAKEBASE_ENDPOINT"] = dbutils.widgets.get("lakebase_endpoint")
+
+
+# -----------------------------------------------------------------------------
+# enable_if_disabled
+# For the hourly jobs. After a day over the free quota, Databricks can leave the
+# database disabled, and every connection then fails until someone enables it.
+# This does that. It does nothing if the database is only asleep: a connection
+# wakes it. If the check itself fails, connect() reports the real problem.
+#
+# Returns
+#   True if the database was disabled and is now enabled.
+# -----------------------------------------------------------------------------
+def enable_if_disabled() -> bool:
+    name = os.environ["LAKEBASE_ENDPOINT"]
+    path = f"/api/2.0/postgres/{name}"
+
+    def disabled() -> bool:
+        return bool(_ws.api_client.do("GET", path).get("status", {}).get("disabled"))
+
+    try:
+        if not disabled():
+            return False
+        _ws.api_client.do("PATCH", path, query={"update_mask": "spec.disabled"}, body={
+            "name": name, "spec": {"endpoint_type": "ENDPOINT_TYPE_READ_WRITE", "disabled": False}})
+        for _ in range(12):
+            if not disabled():
+                print("Lakebase was disabled, so this run switched it back on.")
+                return True
+            time.sleep(5)
+        print("Lakebase was disabled and is still not back on after a minute.")
+    except Exception as e:  # noqa: BLE001
+        print(f"Could not check or enable Lakebase: {type(e).__name__}: {e}"[:400])
+    return False
