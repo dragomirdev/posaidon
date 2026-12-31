@@ -1,6 +1,6 @@
 # Lakewatch: 3 rules that watch the trading desk
 
-The code and steps for Part 11 of the series, "Who Watches the Trading Desk?".
+The code and steps for Part 11 of the series, [Who Watches the Trading Desk?](https://www.linkedin.com/pulse/part-11-who-watches-trading-desk-dragomir-kovacevic-wctpe/).
 
 [Lakewatch](https://docs.databricks.com/aws/en/lakewatch/) is Databricks' security monitoring tool. It runs detection rules written in SQL and
 raises an alert when a rule finds something. It is in Beta, and it worked on the Free Edition in December 2026.
