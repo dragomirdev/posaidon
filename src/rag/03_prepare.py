@@ -22,6 +22,7 @@ Rules that protect the time filter
 
 # COMMAND ----------
 import re
+import time
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
@@ -237,8 +238,10 @@ todo = spark.sql(f"""SELECT c.chunk_id, c.text, sha2(c.text, 256) AS text_hash F
                      LEFT ANTI JOIN {CATALOG}.gold.rag_vectors v
                        ON v.chunk_id = c.chunk_id AND v.text_hash = sha2(c.text, 256)""").collect()
 vectors = []
-for i in range(0, len(todo), 16):
-    batch = todo[i:i + 16]
+for i in range(0, len(todo), 4):                  # the free account refuses 16 passages in one call
+    if i:
+        time.sleep(1)
+    batch = todo[i:i + 4]
     answer = w.serving_endpoints.query(EMBEDDING_MODEL, input=[r.text for r in batch])
     vectors += [(r.chunk_id, r.text_hash, [float(x) for x in d.embedding]) for r, d in zip(batch, answer.data)]
 if vectors:

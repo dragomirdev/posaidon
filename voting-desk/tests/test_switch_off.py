@@ -5,19 +5,26 @@ from types import SimpleNamespace as N
 import pytest
 
 pytest.importorskip("databricks.sdk")
+import switch_off as module  # noqa: E402
 from switch_off import switch_off  # noqa: E402
 
 NOW = datetime(2027, 1, 12, 14, 20, tzinfo=timezone.utc)
 
 
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch):
+    monkeypatch.setattr(module, "WAIT", 0)
+
+
 class Workspace:
-    def __init__(self, warehouse="RUNNING", busy=(), apps=(), broken=False):
+    def __init__(self, warehouse="RUNNING", busy=(), apps=(), broken=False, ignored=0):
         self.off = []
         def stop(name):
             if broken:
                 raise RuntimeError("no")
             self.off.append(name)
-        self.warehouses = N(get=lambda i: N(state=N(value=warehouse)), stop=stop)
+        state = lambda i: "STOPPED" if self.off.count(i) > ignored else warehouse
+        self.warehouses = N(get=lambda i: N(state=N(value=state(i))), stop=stop)
         self.query_history = N(list=lambda **k: N(res=list(busy)))
         self.apps = N(stop=stop, list=lambda: [N(name=n, update_time=t, compute_status=N(state=N(value=s))) for n, s, t in apps])
 
@@ -38,6 +45,12 @@ def test_a_stopped_warehouse_is_left_alone():
     w = Workspace("STOPPED")
     switch_off(w, "W", now=NOW)
     assert not w.off
+
+
+def test_a_stop_that_was_ignored_is_repeated():
+    w = Workspace(ignored=1)
+    assert "switched off" in switch_off(w, "W", now=NOW)[0] and w.off == ["W", "W"]
+    assert "did not go off" in switch_off(Workspace(ignored=9), "W", now=NOW)[0]
 
 
 def test_a_problem_is_printed_and_the_job_goes_on(capsys):

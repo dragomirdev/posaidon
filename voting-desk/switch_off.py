@@ -6,10 +6,12 @@ an app with its Start button. A problem here is printed and never fails the job.
 """
 from __future__ import annotations
 
+import time
 from datetime import datetime, timedelta, timezone
 
 APPS = ("agent-bricks-voting-desk", "posaidon-desk-mcp", "posaidon-rag-mcp")
 APP_MAY_RUN = timedelta(hours=1)
+WAIT = 5                            # seconds between a stop and the check that it worked
 
 
 def _value(x) -> str:
@@ -24,8 +26,12 @@ def stop_warehouse(w, warehouse: str) -> str:
         warehouse_ids=[warehouse], statuses=[QueryStatus.QUEUED, QueryStatus.RUNNING]))
     if busy.res:
         return "SQL warehouse: left on, somebody's query is running"
-    w.warehouses.stop(warehouse)
-    return "SQL warehouse: switched off"
+    for _ in range(3):              # Databricks can ignore a stop that comes right after a query
+        w.warehouses.stop(warehouse)
+        time.sleep(WAIT)
+        if _value(w.warehouses.get(warehouse).state) in ("STOPPING", "STOPPED"):
+            return "SQL warehouse: switched off"
+    return "SQL warehouse: did not go off when asked, so it stays on for 10 more minutes"
 
 
 def stop_app(w, name: str, now: datetime) -> str | None:
