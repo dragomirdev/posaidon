@@ -605,7 +605,7 @@ databricks bundle deploy
 | Area | Limit on Free Edition (December 2026) | How Posaidon fits |
 |---|---|---|
 | Compute | Serverless only; fair-usage quota; at most 5 concurrent job tasks | Jobs run only around the session; the desk job has `max_concurrent_runs: 1`. If the quota is exceeded, compute stops for the day — data is kept. |
-| SQL warehouse | One, 2X-Small | Used by the SQL tasks, the dashboard and the apps. |
+| SQL warehouse | One, 2X-Small | Used by the SQL tasks, the dashboard and the apps. It stays on for 10 minutes after each query, and the free account can't shorten that, so the voting desk's hourly job switches it off itself. |
 | Lakebase | One project, scale-to-zero; the older database instances are not available | The code uses the Lakebase **projects** API. |
 | Synced tables | Not continuous | Refreshed on demand: `strategy_live` on promotion and each morning, `features_live` after each bar. |
 | Apps | Up to 3; each stops 24 hours after it starts | Posaidon uses exactly three: `posaidon-risk`, `posaidon-desk-mcp` and `posaidon-rag-mcp`. The morning job (`posaidon-desk-morning`) starts all three before the session. If the risk app is not running, the desk does not trade. The optional voting desk app needs a slot of its own; its notebook does not. |

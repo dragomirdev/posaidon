@@ -47,6 +47,10 @@ The hourly job reads the Lakebase copy, and reads Gold itself if Lakebase does n
 
 After a day over the free quota, Databricks can leave Lakebase disabled. The hourly jobs check for that and switch it back on.
 
+To save quota, the hourly job ends by switching off what it no longer needs (`switch_off.py`): the SQL warehouse, unless a query is
+running, and the three apps, if they have been on for over an hour. The warehouse starts again by itself; an app needs its **Start**
+button. Add `--keep-on` to the job's parameters to leave everything on, for example while you run `posaidon-desk-cycle`, which needs its apps.
+
 **RAG.** Before round 1, each agent except the Event Calendar searches the AI Search index `gold.rag_chunks_index` (`voting_desk/library.py`):
 
 - **Central bank documents.** 6 agents ask one question about the UK and one about the US, each on their own topic, and get the 2 best
