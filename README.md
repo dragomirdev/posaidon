@@ -27,6 +27,8 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 
 **New: [Ask Posaidon](ontology/README.md) (Part 9).** Ask the desk questions in plain English, such as "What was the best algorithm?". The page shows how to set it up and [how to open it](ontology/README.md#open-ask-posaidon).
 
+**New: [the daily voting report](voting-report/README.md) (Part 10).** A Lakeflow Designer flow that emails you each morning what the voting desk did the day before.
+
 ![Data flow in 10 steps: 9 data agents collect facts into Bronze, code cleans them into Silver and Gold, Lakebase and RAG serve them, 4 strategies propose trades, 9 separate AI agents vote, the trade is made on paper, and 5 Learning lab agents learn from the result](docs/data_flow_diagram.png)
 
 *How information flows through 3 separate teams of agents: 9 data agents collect, 9 voting agents vote, and 5 Learning lab agents draft improvements. An editable vector version is in [`docs/data_flow_diagram.svg`](docs/data_flow_diagram.svg).*
@@ -295,6 +297,7 @@ posaidon/
   intelligence-desk/             # Part 2: 9 data agents that fill Bronze, and the cleaning step to Silver, Gold and Lakebase
   voting-desk/                   # Part 2: 9 AI agents that vote on a trade, 4 strategies that propose one (advice only)
   ontology/                      # Unity Catalog metric views, pages and the Genie Agent "Ask Posaidon"
+  voting-report/                 # the daily voting report: a Lakeflow Designer flow, block by block, and the same in SQL
   docs/
     agents_guide.md              # where to go and what to do for those two
     posaidon_architecture.png    # the architecture diagram used in this README (and .svg)

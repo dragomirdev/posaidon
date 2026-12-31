@@ -127,6 +127,10 @@ It is listed as one app, `agent-bricks-voting-desk`, on the **Agents** page and 
 
 Ask Posaidon is a Genie Agent that answers questions about the votes, back-tests and paper trades in plain English. [The ontology README](../ontology/README.md) shows how to set it up and open it. It needs no app slot.
 
+## Step 9. Optional: get a daily report by email
+
+[The daily voting report](../voting-report/README.md) is a Lakeflow Designer flow that emails you each morning what the strategies proposed and how the agents voted. It needs no app slot.
+
 ## Switch on the paused data sources
 
 Four sources are in the code but switched off:
