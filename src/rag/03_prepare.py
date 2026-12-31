@@ -3,13 +3,15 @@
 03_prepare.py – clean, chunk and sync
 
 Purpose
-    Turns raw Bronze items into searchable passages, in three stages:
+    Turns raw Bronze items into searchable passages, in four stages:
       1. Silver: one clean row per document version in posaidon.silver.documents,
          with a reliable UTC publication time and a licence flag, without
          the menus and footers that every page of a site repeats.
       2. Gold:   licensed documents split into passages of roughly 300 to 800
          tokens and written to posaidon.gold.rag_chunks (only new or changed ones).
-      3. Sync:   asks the AI Search index to embed the new passages.
+      3. Vectors: embeds the new passages into posaidon.gold.rag_vectors, which
+         the voting desk searches with plain SQL.
+      4. Sync:   asks the AI Search index, if there is one, to do the same.
     Runs after every collection, and in the nightly job.
 
 Rules that protect the time filter
@@ -222,7 +224,32 @@ spark.sql(f"""
     WHEN NOT MATCHED BY SOURCE THEN DELETE
 """)
 
-# ---- 3. Ask the index to pick up the new passages --------------------------
+# ---- 3. Vectors: embed the new passages -------------------------------------
+# The voting desk searches these with one SQL query, so no search index has to stay switched on for it.
 from databricks.sdk import WorkspaceClient
+from databricks.sdk.errors import NotFound
 
-WorkspaceClient().vector_search_indexes.sync_index(f"{CATALOG}.gold.rag_chunks_index")
+EMBEDDING_MODEL = "databricks-gte-large-en"      # the same model as in voting-desk/voting_desk/library.py
+w = WorkspaceClient()
+spark.sql(f"""CREATE TABLE IF NOT EXISTS {CATALOG}.gold.rag_vectors
+              (chunk_id STRING, text_hash STRING, embedding ARRAY<FLOAT>) USING DELTA""")
+todo = spark.sql(f"""SELECT c.chunk_id, c.text, sha2(c.text, 256) AS text_hash FROM {CATALOG}.gold.rag_chunks c
+                     LEFT ANTI JOIN {CATALOG}.gold.rag_vectors v
+                       ON v.chunk_id = c.chunk_id AND v.text_hash = sha2(c.text, 256)""").collect()
+vectors = []
+for i in range(0, len(todo), 16):
+    batch = todo[i:i + 16]
+    answer = w.serving_endpoints.query(EMBEDDING_MODEL, input=[r.text for r in batch])
+    vectors += [(r.chunk_id, r.text_hash, [float(x) for x in d.embedding]) for r, d in zip(batch, answer.data)]
+if vectors:
+    spark.createDataFrame(vectors, "chunk_id string, text_hash string, embedding array<float>").createOrReplaceTempView("new_vectors")
+    spark.sql(f"""MERGE INTO {CATALOG}.gold.rag_vectors t USING new_vectors s ON t.chunk_id = s.chunk_id
+                  WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *""")
+spark.sql(f"DELETE FROM {CATALOG}.gold.rag_vectors WHERE chunk_id NOT IN (SELECT chunk_id FROM {CATALOG}.gold.rag_chunks)")
+print(f"{len(vectors)} passages embedded")
+
+# ---- 4. The AI Search index, if you made one (04_create_index.py) -----------
+try:
+    w.vector_search_indexes.sync_index(f"{CATALOG}.gold.rag_chunks_index")
+except NotFound:
+    print("no AI Search index: nothing to sync")

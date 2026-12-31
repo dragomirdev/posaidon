@@ -221,39 +221,50 @@ def test_headlines_cannot_close_the_evidence_block():
     assert "<" not in text and "\n" not in text
 
 
-class Index:
-    """Answers like the AI Search index, and leaks a passage from the future as a broken filter would."""
+class Passages:
+    """Answers like the SQL warehouse, and leaks a passage from the future as a broken filter would."""
 
-    def __init__(self, fail=False):
-        self.asked, self.fail, self.vector_search_indexes = [], fail, self
+    def __init__(self, fail=False, rows=None):
+        self.asked, self.fail, self.rows = [], fail, rows
 
-    def query_index(self, index, columns, query_text, query_type, num_results, filters_json):
+    def sql(self, statement, **params):
         if self.fail:
             raise RuntimeError("search is down")
-        f = json.loads(filters_json)
-        self.asked.append(f)
-        hits = [[f["event_type"][0] + f.get("currency", ["-"])[0], "Rates <stay>\nhigh", int(NOW.timestamp()) - 86400, "boe", 0.9],
-                ["future", "secret", int(NOW.timestamp()) + 60, "boe", 0.9]]
-        names = [N(name=c) for c in [*columns, "score"]]
-        return N(manifest=N(columns=names), result=N(data_array=hits))
+        assert "posaidon.gold.rag_chunks" in statement and "posaidon.gold.rag_vectors" in statement
+        assert (":currency" in statement) == ("currency" in params)
+        self.asked.append(params)
+        return self.rows or [
+            ["future", "secret", str(int(NOW.timestamp()) + 60), "boe"],
+            [params["kind"] + params.get("currency", "-"), "Rates <stay>\nhigh", str(int(NOW.timestamp()) - 86400), "boe"]]
+
+    def library(self):
+        return Library(self.sql, "posaidon.gold", lambda text: [1.0, 0.0])
 
 
 def test_rag_adds_passages_known_at_the_time():
-    index = Index()
-    model, store = Model(), Store(library=Library(index, "i"))
+    passages = Passages()
+    model, store = Model(), Store(library=passages.library())
     r = run(store, model, direction="long", now=NOW)
     lines = r["evidence"]["monetary_policy"]
     assert [x.split(" ")[0] for x in lines] == ["t", "LIBRARY", "LIBRARY", "PAST"]
     assert "Bank of England, 2027-01-11" in lines[1] and "Rates stay high" in lines[1]
     assert "secret" not in json.dumps(r["evidence"]) and len(r["evidence"]["event_calendar"]) == 2
-    kinds = {f["event_type"][0] for f in index.asked}
+    kinds = {f["kind"] for f in passages.asked}
     assert kinds == {"central_bank"} | {f"case_{a}" for a in VOTERS if a != "event_calendar"}
-    assert all(f["published_epoch <="] == NOW.timestamp() for f in index.asked)
+    assert all(f["until"] == str(int(NOW.timestamp())) for f in passages.asked)
     assert any("LIBRARY" in m[1]["content"] for _, m in model.prompts)
 
 
+def test_the_words_of_the_question_move_a_passage_up():
+    at = str(int(NOW.timestamp()) - 86400)
+    rows = [["a", "Speech about payments", at, "boe"], ["b", "Notice for banknotes", at, "boe"],
+            ["c", "Bank Rate vote split of the Committee", at, "boe"], ["d", "Annual report", at, "boe"]]
+    got = Passages(rows=rows).library().search("vote split on Bank Rate", NOW, "central_bank", "GBP", 2)
+    assert [h["chunk_id"] for h in got] == ["c", "a"]
+
+
 def test_without_rag_the_agents_still_vote_and_say_so():
-    r = run(Store(library=Library(Index(fail=True), "i")), Model(), direction="long", now=NOW)
+    r = run(Store(library=Passages(fail=True).library()), Model(), direction="long", now=NOW)
     assert r["decision"]["outcome"] == "TRADE" and any("RAG did not answer for 8" in w for w in r["decision"]["warnings"])
 
 

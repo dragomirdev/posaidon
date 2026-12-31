@@ -36,12 +36,12 @@ def install(w: WorkspaceClient, gold: str, desk: str, source: str, warehouse: st
         w.apps.create_and_wait(wanted, timeout=timedelta(minutes=20))
     app = w.apps.get(APP)
 
-    # The app's own identity may read the Gold facts, search the RAG index and append decisions. It gets nothing else.
+    # The app's own identity may read the Gold facts, search the RAG passages and append decisions. It gets nothing else.
     who = f"`{app.service_principal_client_id}`"
     store.sql(f"GRANT USE CATALOG ON CATALOG {desk.split('.')[0]} TO {who}")
     for schema in {gold, desk}:
         store.sql(f"GRANT USE SCHEMA ON SCHEMA {schema} TO {who}")
-    for table in ("agent_facts", "rag_chunks_index"):
+    for table in ("agent_facts", "rag_chunks", "rag_vectors"):
         store.sql(f"GRANT SELECT ON TABLE {gold}.{table} TO {who}")
     for table in TABLES:
         rights = "SELECT, MODIFY" if table in ("votes", "decisions") else "SELECT"

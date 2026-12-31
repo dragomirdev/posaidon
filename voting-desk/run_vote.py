@@ -14,7 +14,7 @@ from voting_desk.store import SqlStore
 
 def main() -> int:
     p = argparse.ArgumentParser()
-    p.add_argument("--gold", required=True, help="schema of agent_facts and the RAG index")
+    p.add_argument("--gold", required=True, help="schema of agent_facts and the RAG passages")
     p.add_argument("--desk", required=True, help="schema of the votes and decisions")
     p.add_argument("--warehouse", required=True, help="SQL warehouse id")
     p.add_argument("--direction", choices=["long", "short"], help="trial proposal instead of the waiting ones")

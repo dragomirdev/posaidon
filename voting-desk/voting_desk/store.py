@@ -6,7 +6,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .library import Library
+from .library import Library, embedder
 
 FACTS = ["agent", "line_no", "kind", "source", "series_id", "observed_at", "value", "unit", "text", "detail",
          "collector_ok_at", "built_at"]          # the columns of Gold agent_facts, and of its live copy in Lakebase
@@ -63,9 +63,9 @@ class SqlStore:
     live = True
 
     def __init__(self, workspace, warehouse_id: str, gold: str, desk: str, lakebase: tuple | None = None):
-        """`gold` is the schema of agent_facts and of the RAG index. `lakebase` is (host, endpoint) of the live copy, if any."""
+        """`gold` is the schema of agent_facts and of the RAG passages. `lakebase` is (host, endpoint) of the live copy, if any."""
         self.w, self.warehouse, self.gold, self.desk, self.lakebase = workspace, warehouse_id, gold, desk, lakebase
-        self.library = Library(workspace, f"{gold}.rag_chunks_index")
+        self.library = Library(self.sql, gold, embedder(workspace) if workspace else None)
 
     def sql(self, statement: str, **params) -> list[list]:
         from databricks.sdk.service.sql import StatementParameterListItem, StatementState as S
