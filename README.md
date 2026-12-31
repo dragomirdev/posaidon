@@ -18,6 +18,7 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 | 9 | [Ask Posaidon: Teaching an AI Trading Desk What Its Own Numbers Mean](https://www.linkedin.com/pulse/ask-posaidon-teaching-ai-trading-desk-what-its-own-mean-kovacevic-zcnce/) – code and steps: [the ontology and Ask Posaidon](ontology/README.md) |
 | 10 | [The Morning Report I Didn't Have to Code](https://www.linkedin.com/pulse/part-10-morning-report-i-didnt-have-code-dragomir-kovacevic-ulwze/) – code and steps: [the daily voting report](voting-report/README.md) |
 | 11 | [Who Watches the Trading Desk?](https://www.linkedin.com/pulse/part-11-who-watches-trading-desk-dragomir-kovacevic-wctpe/) – code and steps: [Lakewatch](lakewatch/README.md) |
+| 12 | [A TOGAF® Picture for a Team of 1](https://www.linkedin.com/pulse/part-12-togaf-picture-team-1-dragomir-kovacevic-ygawe/) – the files: [architecture](architecture/README.md) |
 
 > ⚠️ **For demonstration only.** Posaidon is an educational experiment on a paper account. Nothing in this repository is financial advice, investment advice or a recommendation to buy or sell anything. I am not a financial adviser, and I take no responsibility in any shape or form for any decision, trade, investment or loss made by anyone on the basis of this code. Trading foreign exchange carries a high level of risk and you can lose more than you put in. Run it in **paper mode** only, and speak to a qualified adviser before you risk real money.
 
