@@ -18,6 +18,7 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 | 9 | [Ask Posaidon: Teaching an AI Trading Desk What Its Own Numbers Mean](https://www.linkedin.com/pulse/ask-posaidon-teaching-ai-trading-desk-what-its-own-mean-kovacevic-zcnce/) – code and steps: [the ontology and Ask Posaidon](ontology/README.md) |
 | 10 | [The Morning Report I Didn't Have to Code](https://www.linkedin.com/pulse/part-10-morning-report-i-didnt-have-code-dragomir-kovacevic-ulwze/) – code and steps: [the daily voting report](voting-report/README.md) |
 | 11 | [Who Watches the Trading Desk?](https://www.linkedin.com/pulse/part-11-who-watches-trading-desk-dragomir-kovacevic-wctpe/) – code and steps: [Lakewatch](lakewatch/README.md) |
+| 12 | [A TOGAF® Picture for a Team of 1](https://www.linkedin.com/pulse/part-12-togaf-picture-team-1-dragomir-kovacevic-ygawe/) – the files: [architecture](architecture/README.md) |
 
 > ⚠️ **For demonstration only.** Posaidon is an educational experiment on a paper account. Nothing in this repository is financial advice, investment advice or a recommendation to buy or sell anything. I am not a financial adviser, and I take no responsibility in any shape or form for any decision, trade, investment or loss made by anyone on the basis of this code. Trading foreign exchange carries a high level of risk and you can lose more than you put in. Run it in **paper mode** only, and speak to a qualified adviser before you risk real money.
 
@@ -32,6 +33,8 @@ It is the companion code to my LinkedIn newsletter series *Building an Automated
 **New: [the daily voting report](voting-report/README.md) (Part 10).** A Lakeflow Designer flow that emails you each morning what the voting desk did the day before.
 
 **New: [Lakewatch](lakewatch/README.md) (Part 11).** 3 rules that raise an alert when a trade skips the vote, a voting weight is changed by hand, or the hourly voting job goes quiet.
+
+**New: [the architecture folder](architecture/README.md) (Part 12).** The TOGAF® picture of the whole system: principles, requirements, building blocks, roadmap, decisions and risks. Start with [what can be added next](architecture/evolution.md).
 
 ![Data flow in 10 steps: 9 data agents collect facts into Bronze, code cleans them into Silver and Gold, Lakebase and RAG serve them, 4 strategies propose trades, 9 separate AI agents vote, the trade is made on paper, and 5 Learning lab agents learn from the result](docs/data_flow_diagram.png)
 
@@ -302,6 +305,7 @@ posaidon/
   voting-desk/                   # Part 2: 9 AI agents that vote on a trade, 4 strategies that propose one (advice only)
   ontology/                      # Unity Catalog metric views, pages and the Genie Agent "Ask Posaidon"
   voting-report/                 # the daily voting report: a Lakeflow Designer flow, block by block, and the same in SQL
+  architecture/                  # Part 12: the TOGAF® picture, with principles, requirements, roadmap, decisions and risks
   docs/
     agents_guide.md              # where to go and what to do for those two
     posaidon_architecture.png    # the architecture diagram used in this README (and .svg)
@@ -605,7 +609,7 @@ databricks bundle deploy
 | Area | Limit on Free Edition (December 2026) | How Posaidon fits |
 |---|---|---|
 | Compute | Serverless only; fair-usage quota; at most 5 concurrent job tasks | Jobs run only around the session; the desk job has `max_concurrent_runs: 1`. If the quota is exceeded, compute stops for the day — data is kept. |
-| SQL warehouse | One, 2X-Small | Used by the SQL tasks, the dashboard and the apps. |
+| SQL warehouse | One, 2X-Small | Used by the SQL tasks, the dashboard and the apps. It stays on for 10 minutes after each query, and the free account can't shorten that, so the voting desk's hourly job switches it off itself. |
 | Lakebase | One project, scale-to-zero; the older database instances are not available | The code uses the Lakebase **projects** API. |
 | Synced tables | Not continuous | Refreshed on demand: `strategy_live` on promotion and each morning, `features_live` after each bar. |
 | Apps | Up to 3; each stops 24 hours after it starts | Posaidon uses exactly three: `posaidon-risk`, `posaidon-desk-mcp` and `posaidon-rag-mcp`. The morning job (`posaidon-desk-morning`) starts all three before the session. If the risk app is not running, the desk does not trade. The optional voting desk app needs a slot of its own; its notebook does not. |
@@ -654,7 +658,7 @@ Human-only actions: promoting a strategy version (`posaidon-strategy-promote`), 
 
 **Demo purposes only.** Everything in this repository, the architecture, the code and every number and diagram, is a demonstration built for a paper-trading account. It is not financial advice, investment advice or a recommendation to buy or sell anything. I am not a financial adviser, and I take no responsibility in any shape or form for any decision, trade, investment or loss made by anyone on the basis of this code. Trading foreign exchange carries a high level of risk and you can lose more than you put in; test any system on a paper account first, and speak to a qualified adviser before you risk real money. The software is provided "as is", without warranty of any kind.
 
-Databricks™, Delta Lake, Lakebase, Lakeflow, Unity Catalog, AI/BI, AI Search and MLflow are trademarks of Databricks, Inc. Claude® is a trademark of Anthropic. OpenAI and GPT are trademarks of OpenAI. Llama is a trademark of Meta Platforms, Inc. Yahoo Finance is a trademark of Yahoo. PyCharm™ is a trademark of JetBrains s.r.o. PostgreSQL is a trademark of the PostgreSQL Community Association.
+Databricks™, Delta Lake, Lakebase, Lakeflow, Unity Catalog, AI/BI, AI Search and MLflow are trademarks of Databricks, Inc. Claude® is a trademark of Anthropic. OpenAI and GPT are trademarks of OpenAI. Llama is a trademark of Meta Platforms, Inc. Yahoo Finance is a trademark of Yahoo. PyCharm™ is a trademark of JetBrains s.r.o. PostgreSQL is a trademark of the PostgreSQL Community Association. TOGAF® is a registered trademark of The Open Group.
 
 ---
 
