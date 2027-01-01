@@ -51,12 +51,15 @@ To save quota, the hourly job ends by switching off what it no longer needs (`sw
 running, and the three apps, if they have been on for over an hour. The warehouse starts again by itself; an app needs its **Start**
 button. Add `--keep-on` to the job's parameters to leave everything on, for example while you run `posaidon-desk-cycle`, which needs its apps.
 
-**RAG.** Before round 1, each agent except the Event Calendar searches the AI Search index `gold.rag_chunks_index` (`voting_desk/library.py`):
+**RAG.** Before round 1, each agent except the Event Calendar searches the passages in `gold.rag_chunks` (`voting_desk/library.py`), by meaning and by words:
 
 - **Central bank documents.** 6 agents ask one question about the UK and one about the US, each on their own topic, and get the 2 best
   passages for each, at most 100 days old.
 - **Past cases.** 8 agents get their 3 most similar earlier votes, with what GBP/USD did in the next 4 hours. An agent finds only
   its own cases. `src/rag/02c_agent_memory.py` writes them after the nightly job has scored the votes.
+
+The search is one SQL query on the vectors that `src/rag/03_prepare.py` keeps in `gold.rag_vectors`. An AI Search index would do the same,
+but it is always on and alone uses about 96 units a day, most of the free quota.
 
 A search returns only what was published before the decision. The passages become numbered evidence lines, so a vote can cite them.
 If the search fails, the agents vote on their facts alone and the decision carries a warning.
@@ -88,8 +91,8 @@ Copy this folder to your workspace, put your schemas in `app.yaml`, then:
     python install.py --gold posaidon.gold --desk posaidon.voting_desk --source /Workspace/Users/you@example.com/voting-desk
 
 This creates 6 tables and the app `agent-bricks-voting-desk`. The Agents page lists apps whose name starts with `agent-`.
-The app may read the Gold facts, search the RAG index and write to `votes` and `decisions`, and gets nothing else.
-The install needs that index, so set up [the RAG layer](../README.md#10-the-rag-layer-part-7) first.
+The app may read the Gold facts, search the RAG passages and write to `votes` and `decisions`, and gets nothing else.
+The install needs those passages, so set up [the RAG layer](../README.md#10-the-rag-layer-part-7) first.
 On the Free Edition an app stops after 24 hours. Press Start on its page to use it again.
 
 ## Use

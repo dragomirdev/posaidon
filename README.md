@@ -76,7 +76,7 @@ The diagram uses the desk names from Part 2 of the series:
 | **Risk layer** | The [independent risk service](#12-the-independent-risk-service), the app `posaidon-risk` |
 | **Execution desk** | The broker API, in paper mode, `src/desk/broker.py` |
 
-The [voting desk](voting-desk) from Part 2 is the separate band below the decision service. It has its own strategies and its own vote. Its agents read cleaned Gold facts and search the RAG index, never Bronze. It can take an approved trade through the same loss limits to the same paper broker and Lakebase register. Its risk check runs **inside its own jobs, not in the `posaidon-risk` app**, so it is less independent than the one described in 1.2. See [Paper trades](voting-desk/README.md#paper-trades), and don't run it at the same time as `posaidon-desk-cycle`.
+The [voting desk](voting-desk) from Part 2 is the separate band below the decision service. It has its own strategies and its own vote. Its agents read cleaned Gold facts and search the RAG passages, never Bronze. It can take an approved trade through the same loss limits to the same paper broker and Lakebase register. Its risk check runs **inside its own jobs, not in the `posaidon-risk` app**, so it is less independent than the one described in 1.2. See [Paper trades](voting-desk/README.md#paper-trades), and don't run it at the same time as `posaidon-desk-cycle`.
 
 This is the voting desk's app after someone asked it about a long trade:
 
@@ -571,7 +571,7 @@ Optional, but it gives the voters something to disagree about: what central bank
 
 1. Run `src/rag/01_tables.sql` (SQL editor) and `src/rag/01b_lakebase_rag.sql` (Lakebase).
 2. Add the secrets `fred_api_key` and `lakebase_dsn` (section 5). Without the first, the FRED series are skipped. Check the feed URLs in `02_collect.py` for your region.
-3. Run `src/rag/02_collect.py` and `src/rag/03_prepare.py` once by hand, then `src/rag/04_create_index.py` once (one AI Search endpoint with one unit — the free-account limit).
+3. Run `src/rag/02_collect.py` and `src/rag/03_prepare.py` once by hand, then `src/rag/04_create_index.py` once (one AI Search endpoint with one unit — the free-account limit). Skip the index if you only run the voting desk: it searches `gold.rag_vectors` with SQL. The index is always on and uses about 96 units a day, so delete it when you don't need it and run the script again when you do.
 4. Grant the RAG app's service principal read access with `src/rag/07_grants_rag_app.sql` (replace the principal name with the one shown on the app's page).
 5. The jobs `posaidon-rag-ingest` (every 15 minutes on weekdays), `posaidon-rag-prefetch` (14:25 UK) and `posaidon-rag-nightly` (decision memory, re-index, evaluation) then run on their own.
 
@@ -615,7 +615,7 @@ databricks bundle deploy
 | Apps | Up to 3; each stops 24 hours after it starts | Posaidon uses exactly three: `posaidon-risk`, `posaidon-desk-mcp` and `posaidon-rag-mcp`. The morning job (`posaidon-desk-morning`) starts all three before the session. If the risk app is not running, the desk does not trade. The optional voting desk app needs a slot of its own; its notebook does not. |
 | Model Serving | Limited endpoints, no GPUs; hosted Claude/GPT blocked | Llama by default; Claude/OpenAI via external endpoints on your keys. |
 | Internet | Only trusted addresses | Run `posaidon-network-check` first; Yahoo Finance worked. |
-| AI Search | One endpoint, one unit | Exactly what the RAG layer uses. |
+| AI Search | One endpoint, one unit | Only the RAG app and its evaluation use it, and it can't be paused. The voting desk does without. |
 | Use | Non-commercial | Personal research and paper trading only. |
 
 Ways to save quota: stay on `1h` bars, pause `posaidon-rag-ingest`, keep one voter, and run the replay notebook only once.

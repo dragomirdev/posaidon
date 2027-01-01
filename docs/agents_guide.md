@@ -152,8 +152,8 @@ For the GDELT sources, put `gdelt_news+gdelt_tone` in the notebook's `enable` bo
 | Status `partial` | One source did not answer. Read `errors` in `intelligence_runs`. The other sources were saved |
 | Connection errors for one site | Your workspace may block it. The Free Edition allows only trusted sites |
 | "no GBP/USD price or regime in Gold" | Run `load_bronze` and then `refine_bronze`, and check that `gold` points at the same schema |
-| "RAG did not answer" in the warnings | The AI Search index is missing or still starting. The agents voted on their facts alone. See the next row to set it up |
-| You have no RAG index yet | Follow [section 10 of the README](../README.md#10-the-rag-layer-part-7). The votes work without it |
+| "RAG did not answer" in the warnings | The passages or their vectors are missing, or the embedding model did not answer. The agents voted on their facts alone. See the next row to set it up |
+| You have no RAG passages yet | Follow [section 10 of the README](../README.md#10-the-rag-layer-part-7), steps 1 to 3, without the index. The votes work without it |
 | Many agents abstain | Their data is out of date. Run `load_bronze` with `agents` set to `all`, then `refine_bronze` |
 | The vote is refused at a weekend | The FX market is closed. This is intended |
 | The app does not open | It has probably stopped after 24 hours. Press **Start** on its page |
